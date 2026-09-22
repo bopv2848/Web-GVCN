@@ -491,7 +491,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                       <div className="grid grid-cols-2 gap-0.5 p-0.5 flex-1 min-h-0">
                         {/* Chỗ bên trái */}
                         <div
-                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full ${
+                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full relative ${
                             leftStudent
                               ? isMonochrome
                                 ? 'bg-white border-2 border-slate-900 text-black'
@@ -504,7 +504,19 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                           }`}
                         >
                           {leftStudent ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center min-h-0">
+                            <div className="w-full h-full flex flex-col items-center justify-center min-h-0 relative">
+                              {/* Huy hiệu chức vụ ở góc trên bên phải (không icon, gọn gàng, sắc nét) */}
+                              {leftBadge && (
+                                <div data-role-badge="true" className="absolute top-0.5 right-0.5 z-10 leading-none select-none">
+                                  <span
+                                    className={`px-1 py-[0.5px] rounded text-[7.5px] leading-[9px] font-black inline-block shadow-2xs ${leftBadge.className}`}
+                                    style={{ fontFamily: "Arial, sans-serif" }}
+                                  >
+                                    <span className="inline-block leading-none">{leftBadge.label}</span>
+                                  </span>
+                                </div>
+                              )}
+
                               <div
                                 data-student-name-box="true"
                                 className={`font-bold text-center w-full flex flex-col items-center justify-center ${
@@ -527,18 +539,6 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                                       <span className="font-bold whitespace-nowrap leading-[1.15] text-slate-800">
                                         {leftSplit.firstLine}
                                       </span>
-                                      {leftBadge && (
-                                        <span
-                                          data-role-badge="true"
-                                          className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${leftBadge.className}`}
-                                          style={{ fontFamily: "Arial, sans-serif" }}
-                                        >
-                                          {leftBadge.icon && (
-                                            <span className="inline-block leading-none">{leftBadge.icon}</span>
-                                          )}
-                                          <span className="inline-block leading-none">{leftBadge.label}</span>
-                                        </span>
-                                      )}
                                     </div>
                                     <span className="block font-black leading-[1.15] whitespace-nowrap max-w-full text-slate-950">
                                       {leftSplit.secondLine}
@@ -555,18 +555,6 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                                     <span className="font-black leading-tight whitespace-nowrap py-0.5 text-slate-950">
                                       {leftSplit?.fullFormatted || ''}
                                     </span>
-                                    {leftBadge && (
-                                      <span
-                                        data-role-badge="true"
-                                        className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${leftBadge.className}`}
-                                        style={{ fontFamily: "Arial, sans-serif" }}
-                                      >
-                                        {leftBadge.icon && (
-                                          <span className="inline-block leading-none">{leftBadge.icon}</span>
-                                        )}
-                                        <span className="inline-block leading-none">{leftBadge.label}</span>
-                                      </span>
-                                    )}
                                   </div>
                                 )}
                               </div>
@@ -583,7 +571,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
 
                         {/* Chỗ bên phải */}
                         <div
-                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full ${
+                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full relative ${
                             rightStudent
                               ? isMonochrome
                                 ? 'bg-white border-2 border-slate-900 text-black'
@@ -596,7 +584,19 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                           }`}
                         >
                           {rightStudent ? (
-                            <div className="w-full h-full flex flex-col items-center justify-center min-h-0">
+                            <div className="w-full h-full flex flex-col items-center justify-center min-h-0 relative">
+                              {/* Huy hiệu chức vụ ở góc trên bên phải (không icon, gọn gàng, sắc nét) */}
+                              {rightBadge && (
+                                <div data-role-badge="true" className="absolute top-0.5 right-0.5 z-10 leading-none select-none">
+                                  <span
+                                    className={`px-1 py-[0.5px] rounded text-[7.5px] leading-[9px] font-black inline-block shadow-2xs ${rightBadge.className}`}
+                                    style={{ fontFamily: "Arial, sans-serif" }}
+                                  >
+                                    <span className="inline-block leading-none">{rightBadge.label}</span>
+                                  </span>
+                                </div>
+                              )}
+
                               <div
                                 data-student-name-box="true"
                                 className={`font-bold text-center w-full flex flex-col items-center justify-center ${
@@ -619,18 +619,6 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                                       <span className="font-bold whitespace-nowrap leading-[1.15] text-slate-800">
                                         {rightSplit.firstLine}
                                       </span>
-                                      {rightBadge && (
-                                        <span
-                                          data-role-badge="true"
-                                          className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${rightBadge.className}`}
-                                          style={{ fontFamily: "Arial, sans-serif" }}
-                                        >
-                                          {rightBadge.icon && (
-                                            <span className="inline-block leading-none">{rightBadge.icon}</span>
-                                          )}
-                                          <span className="inline-block leading-none">{rightBadge.label}</span>
-                                        </span>
-                                      )}
                                     </div>
                                     <span className="block font-black leading-[1.15] whitespace-nowrap max-w-full text-slate-950">
                                       {rightSplit.secondLine}
@@ -647,18 +635,6 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                                     <span className="font-black leading-tight whitespace-nowrap py-0.5 text-slate-950">
                                       {rightSplit?.fullFormatted || ''}
                                     </span>
-                                    {rightBadge && (
-                                      <span
-                                        data-role-badge="true"
-                                        className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${rightBadge.className}`}
-                                        style={{ fontFamily: "Arial, sans-serif" }}
-                                      >
-                                        {rightBadge.icon && (
-                                          <span className="inline-block leading-none">{rightBadge.icon}</span>
-                                        )}
-                                        <span className="inline-block leading-none">{rightBadge.label}</span>
-                                      </span>
-                                    )}
                                   </div>
                                 )}
                               </div>
