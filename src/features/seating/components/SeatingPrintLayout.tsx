@@ -20,6 +20,10 @@ const getAisleTheme = (aisleName: string, subTitle: string, isMonochrome?: boole
       bg: 'bg-white',
       headerBg: 'bg-slate-100 text-slate-950 border-2 border-slate-900 font-black',
       accentText: 'text-slate-900 font-black',
+      svgFill: '#f1f5f9',
+      svgStroke: '#0f172a',
+      svgTextColor: '#020617',
+      svgSubTextColor: '#0f172a',
     };
   }
 
@@ -30,6 +34,10 @@ const getAisleTheme = (aisleName: string, subTitle: string, isMonochrome?: boole
       bg: 'bg-blue-50/20',
       headerBg: 'bg-blue-100/90 text-blue-950 border-blue-400',
       accentText: 'text-blue-700',
+      svgFill: '#dbeafe',
+      svgStroke: '#60a5fa',
+      svgTextColor: '#172554',
+      svgSubTextColor: '#1d4ed8',
     };
   }
   if (text.includes('2') || text.includes('giữa phải')) {
@@ -38,6 +46,10 @@ const getAisleTheme = (aisleName: string, subTitle: string, isMonochrome?: boole
       bg: 'bg-emerald-50/20',
       headerBg: 'bg-emerald-100/90 text-emerald-950 border-emerald-400',
       accentText: 'text-emerald-700',
+      svgFill: '#d1fae5',
+      svgStroke: '#34d399',
+      svgTextColor: '#064e3b',
+      svgSubTextColor: '#047857',
     };
   }
   if (text.includes('3') || text.includes('giữa trái')) {
@@ -46,6 +58,10 @@ const getAisleTheme = (aisleName: string, subTitle: string, isMonochrome?: boole
       bg: 'bg-amber-50/20',
       headerBg: 'bg-amber-100/90 text-amber-950 border-amber-400',
       accentText: 'text-amber-800',
+      svgFill: '#fef3c7',
+      svgStroke: '#fbbf24',
+      svgTextColor: '#451a03',
+      svgSubTextColor: '#92400e',
     };
   }
   if (text.includes('4') || text.includes('cửa sổ')) {
@@ -54,6 +70,10 @@ const getAisleTheme = (aisleName: string, subTitle: string, isMonochrome?: boole
       bg: 'bg-rose-50/20',
       headerBg: 'bg-rose-100/90 text-rose-950 border-rose-400',
       accentText: 'text-rose-700',
+      svgFill: '#ffe4e6',
+      svgStroke: '#fb7185',
+      svgTextColor: '#4c0519',
+      svgSubTextColor: '#be123c',
     };
   }
   return {
@@ -61,6 +81,10 @@ const getAisleTheme = (aisleName: string, subTitle: string, isMonochrome?: boole
     bg: 'bg-slate-50/40',
     headerBg: 'bg-slate-200/80 text-slate-900 border-slate-400',
     accentText: 'text-slate-600',
+    svgFill: '#e2e8f0',
+    svgStroke: '#94a3b8',
+    svgTextColor: '#0f172a',
+    svgSubTextColor: '#475569',
   };
 };
 
@@ -367,14 +391,25 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
               key={aisle.name}
               className={`border ${theme.border} rounded-lg p-1 ${theme.bg} flex flex-col h-full min-h-0`}
             >
-              {/* Tiêu đề Dãy với dải màu sắc nét cho máy in màu hoặc viền đen đậm cho máy in laser */}
-              <div className={`text-center py-0.5 px-1 rounded border shrink-0 mb-0.5 leading-none ${theme.headerBg}`}>
-                <span className="font-black text-[11px] uppercase tracking-tight">
-                  DÃY {aisle.name}
-                </span>
-                <span className={`text-[9px] font-bold ml-1 ${theme.accentText}`}>
-                  ({aisle.subTitle.replace(/^\(|\)$/g, '')})
-                </span>
+              {/* Tiêu đề Dãy với đồ họa vector SVG sắc nét tuyệt đối, chống lệch baseline chữ khi in ấn/xuất PDF */}
+              <div className="shrink-0 mb-0.5 leading-none w-full">
+                <svg width="100%" height="21" className="rounded block" style={{ overflow: 'visible' }}>
+                  <rect width="100%" height="21" rx="4" fill={theme.svgFill} stroke={theme.svgStroke} strokeWidth="1.5" />
+                  <text
+                    x="50%"
+                    y="14.5"
+                    textAnchor="middle"
+                    fontFamily="'Times New Roman', Times, Georgia, serif"
+                    fontSize="11"
+                    fontWeight="900"
+                    fill={theme.svgTextColor}
+                  >
+                    <tspan>DÃY {aisle.name}</tspan>{' '}
+                    <tspan fontSize="9.5" fontWeight="700" fill={theme.svgSubTextColor}>
+                      ({aisle.subTitle.replace(/^\(|\)$/g, '')})
+                    </tspan>
+                  </text>
+                </svg>
               </div>
 
               {/* Các hàng bàn học (Từ Bàn 1 đến Bàn totalRows - giãn đều 100% chiều cao) */}
@@ -456,7 +491,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                       <div className="grid grid-cols-2 gap-0.5 p-0.5 flex-1 min-h-0">
                         {/* Chỗ bên trái */}
                         <div
-                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-between overflow-hidden h-full ${
+                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full ${
                             leftStudent
                               ? isMonochrome
                                 ? 'bg-white border-2 border-slate-900 text-black'
@@ -469,55 +504,72 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                           }`}
                         >
                           {leftStudent ? (
-                            <div className="w-full h-full flex flex-col justify-between items-center min-h-0">
-                              <div className="flex-1 w-full flex items-center justify-center min-h-0">
-                                <div className="flex items-center justify-center gap-1 w-full">
-                                  {leftGroupDot && !isMonochrome && (
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full ${leftGroupDot.bgClass} shrink-0 inline-block`}
-                                      title={leftStudent.groupName}
-                                    />
-                                  )}
-                                  <div
-                                    data-student-name-box="true"
-                                    className={`font-bold text-center w-full flex flex-col items-center justify-center ${
-                                      isMonochrome ? 'text-black' : 'text-slate-900'
-                                    }`}
-                                    style={{
-                                      fontFamily: "'Times New Roman', Times, Georgia, serif",
-                                      fontSize: `${leftFontSize}px`,
-                                    }}
-                                  >
-                                    {leftSplit?.hasSplit ? (
-                                      <>
-                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-bold">{leftSplit.firstLine}</span>
-                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-black text-[1.04em] tracking-tight">{leftSplit.secondLine}</span>
-                                      </>
-                                    ) : (
-                                      <div className="flex items-center justify-center w-full min-h-[18px]">
-                                        <span className="block leading-tight whitespace-nowrap max-w-full py-0.5 font-black">
-                                          {leftSplit?.fullFormatted || ''}
+                            <div className="w-full h-full flex flex-col items-center justify-center min-h-0">
+                              <div
+                                data-student-name-box="true"
+                                className={`font-bold text-center w-full flex flex-col items-center justify-center ${
+                                  isMonochrome ? 'text-black' : 'text-slate-900'
+                                }`}
+                                style={{
+                                  fontFamily: "'Times New Roman', Times, Georgia, serif",
+                                  fontSize: `${leftFontSize}px`,
+                                }}
+                              >
+                                {leftSplit?.hasSplit ? (
+                                  <>
+                                    <div className="flex items-center justify-center gap-1 leading-none mb-0.5 max-w-full">
+                                      {leftGroupDot && !isMonochrome && (
+                                        <span
+                                          className={`w-1.5 h-1.5 rounded-full ${leftGroupDot.bgClass} shrink-0 inline-block`}
+                                          title={leftStudent.groupName}
+                                        />
+                                      )}
+                                      <span className="font-bold whitespace-nowrap leading-[1.15] text-slate-800">
+                                        {leftSplit.firstLine}
+                                      </span>
+                                      {leftBadge && (
+                                        <span
+                                          data-role-badge="true"
+                                          className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${leftBadge.className}`}
+                                          style={{ fontFamily: "Arial, sans-serif" }}
+                                        >
+                                          {leftBadge.icon && (
+                                            <span className="inline-block leading-none">{leftBadge.icon}</span>
+                                          )}
+                                          <span className="inline-block leading-none">{leftBadge.label}</span>
                                         </span>
-                                      </div>
+                                      )}
+                                    </div>
+                                    <span className="block font-black leading-[1.15] whitespace-nowrap max-w-full text-slate-950">
+                                      {leftSplit.secondLine}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <div className="flex items-center justify-center gap-1 leading-none max-w-full">
+                                    {leftGroupDot && !isMonochrome && (
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full ${leftGroupDot.bgClass} shrink-0 inline-block`}
+                                        title={leftStudent.groupName}
+                                      />
                                     )}
-                                  </div>
-                                </div>
-                              </div>
-                              {leftBadge && (
-                                <div data-role-badge="true" className="shrink-0 mt-0.5 mb-0.5 text-center leading-none">
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-[8.5px] leading-[10px] inline-block font-black ${leftBadge.className}`}
-                                    style={{ fontFamily: "Arial, sans-serif" }}
-                                  >
-                                    {leftBadge.icon && (
-                                      <span className="mr-0.5 inline-block text-[8px] leading-none">
-                                        {leftBadge.icon}
+                                    <span className="font-black leading-tight whitespace-nowrap py-0.5 text-slate-950">
+                                      {leftSplit?.fullFormatted || ''}
+                                    </span>
+                                    {leftBadge && (
+                                      <span
+                                        data-role-badge="true"
+                                        className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${leftBadge.className}`}
+                                        style={{ fontFamily: "Arial, sans-serif" }}
+                                      >
+                                        {leftBadge.icon && (
+                                          <span className="inline-block leading-none">{leftBadge.icon}</span>
+                                        )}
+                                        <span className="inline-block leading-none">{leftBadge.label}</span>
                                       </span>
                                     )}
-                                    <span className="inline-block leading-none">{leftBadge.label}</span>
-                                  </span>
-                                </div>
-                              )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           ) : (
                             <span
@@ -531,7 +583,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
 
                         {/* Chỗ bên phải */}
                         <div
-                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-between overflow-hidden h-full ${
+                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full ${
                             rightStudent
                               ? isMonochrome
                                 ? 'bg-white border-2 border-slate-900 text-black'
@@ -544,55 +596,72 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                           }`}
                         >
                           {rightStudent ? (
-                            <div className="w-full h-full flex flex-col justify-between items-center min-h-0">
-                              <div className="flex-1 w-full flex items-center justify-center min-h-0">
-                                <div className="flex items-center justify-center gap-1 w-full">
-                                  {rightGroupDot && !isMonochrome && (
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full ${rightGroupDot.bgClass} shrink-0 inline-block`}
-                                      title={rightStudent.groupName}
-                                    />
-                                  )}
-                                  <div
-                                    data-student-name-box="true"
-                                    className={`font-bold text-center w-full flex flex-col items-center justify-center ${
-                                      isMonochrome ? 'text-black' : 'text-slate-900'
-                                    }`}
-                                    style={{
-                                      fontFamily: "'Times New Roman', Times, Georgia, serif",
-                                      fontSize: `${rightFontSize}px`,
-                                    }}
-                                  >
-                                    {rightSplit?.hasSplit ? (
-                                      <>
-                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-bold">{rightSplit.firstLine}</span>
-                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-black text-[1.04em] tracking-tight">{rightSplit.secondLine}</span>
-                                      </>
-                                    ) : (
-                                      <div className="flex items-center justify-center w-full min-h-[18px]">
-                                        <span className="block leading-tight whitespace-nowrap max-w-full py-0.5 font-black">
-                                          {rightSplit?.fullFormatted || ''}
+                            <div className="w-full h-full flex flex-col items-center justify-center min-h-0">
+                              <div
+                                data-student-name-box="true"
+                                className={`font-bold text-center w-full flex flex-col items-center justify-center ${
+                                  isMonochrome ? 'text-black' : 'text-slate-900'
+                                }`}
+                                style={{
+                                  fontFamily: "'Times New Roman', Times, Georgia, serif",
+                                  fontSize: `${rightFontSize}px`,
+                                }}
+                              >
+                                {rightSplit?.hasSplit ? (
+                                  <>
+                                    <div className="flex items-center justify-center gap-1 leading-none mb-0.5 max-w-full">
+                                      {rightGroupDot && !isMonochrome && (
+                                        <span
+                                          className={`w-1.5 h-1.5 rounded-full ${rightGroupDot.bgClass} shrink-0 inline-block`}
+                                          title={rightStudent.groupName}
+                                        />
+                                      )}
+                                      <span className="font-bold whitespace-nowrap leading-[1.15] text-slate-800">
+                                        {rightSplit.firstLine}
+                                      </span>
+                                      {rightBadge && (
+                                        <span
+                                          data-role-badge="true"
+                                          className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${rightBadge.className}`}
+                                          style={{ fontFamily: "Arial, sans-serif" }}
+                                        >
+                                          {rightBadge.icon && (
+                                            <span className="inline-block leading-none">{rightBadge.icon}</span>
+                                          )}
+                                          <span className="inline-block leading-none">{rightBadge.label}</span>
                                         </span>
-                                      </div>
+                                      )}
+                                    </div>
+                                    <span className="block font-black leading-[1.15] whitespace-nowrap max-w-full text-slate-950">
+                                      {rightSplit.secondLine}
+                                    </span>
+                                  </>
+                                ) : (
+                                  <div className="flex items-center justify-center gap-1 leading-none max-w-full">
+                                    {rightGroupDot && !isMonochrome && (
+                                      <span
+                                        className={`w-1.5 h-1.5 rounded-full ${rightGroupDot.bgClass} shrink-0 inline-block`}
+                                        title={rightStudent.groupName}
+                                      />
                                     )}
-                                  </div>
-                                </div>
-                              </div>
-                              {rightBadge && (
-                                <div data-role-badge="true" className="shrink-0 mt-0.5 mb-0.5 text-center leading-none">
-                                  <span
-                                    className={`px-1.5 py-0.5 rounded text-[8.5px] leading-[10px] inline-block font-black ${rightBadge.className}`}
-                                    style={{ fontFamily: "Arial, sans-serif" }}
-                                  >
-                                    {rightBadge.icon && (
-                                      <span className="mr-0.5 inline-block text-[8px] leading-none">
-                                        {rightBadge.icon}
+                                    <span className="font-black leading-tight whitespace-nowrap py-0.5 text-slate-950">
+                                      {rightSplit?.fullFormatted || ''}
+                                    </span>
+                                    {rightBadge && (
+                                      <span
+                                        data-role-badge="true"
+                                        className={`px-1 py-[1px] rounded text-[7.5px] leading-[8.5px] font-black shrink-0 inline-flex items-center gap-0.5 shadow-2xs ${rightBadge.className}`}
+                                        style={{ fontFamily: "Arial, sans-serif" }}
+                                      >
+                                        {rightBadge.icon && (
+                                          <span className="inline-block leading-none">{rightBadge.icon}</span>
+                                        )}
+                                        <span className="inline-block leading-none">{rightBadge.label}</span>
                                       </span>
                                     )}
-                                    <span className="inline-block leading-none">{rightBadge.label}</span>
-                                  </span>
-                                </div>
-                              )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           ) : (
                             <span
