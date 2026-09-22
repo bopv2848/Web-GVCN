@@ -137,9 +137,9 @@ describe('SeatingPrintLayout Component', () => {
     expect(screen.getByText('Minh Khang')).toBeInTheDocument();
     const badge = screen.getByText('LT');
     expect(badge).toBeInTheDocument();
-    // Huy hiệu lớp trưởng ở chế độ monochrome có class nền đen chữ trắng tương phản cao
-    expect(badge.parentElement).toHaveClass('bg-black');
-    expect(badge.parentElement).toHaveClass('text-white');
+    // Huy hiệu lớp trưởng ở chế độ monochrome có nền sáng tương phản cao và viền sắc nét
+    expect(badge.parentElement).toHaveClass('bg-slate-100');
+    expect(badge.parentElement).toHaveClass('text-slate-950');
   });
 
   it('áp dụng phông chữ Times New Roman, cỡ chữ 14 và cho phép xuống dòng họ tên học sinh', () => {
@@ -350,5 +350,147 @@ describe('SeatingPrintLayout Component', () => {
     );
 
     expect(screen.queryByText('Cửa ra vào')).not.toBeInTheDocument();
+  });
+
+  it('canh vị trí Bàn Giáo Viên: Trái, Giữa, Phải chính xác dựa theo customHeader.teacherDeskPosition', () => {
+    const { rerender } = render(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          teacherDeskPosition: 'left',
+        }}
+      />
+    );
+
+    const deskText = screen.getByText('Bàn Giáo Viên');
+    // Khi chọn Trái -> container có justify-start
+    expect(deskText.closest('.w-full')).toHaveClass('justify-start');
+
+    // Khi chọn Giữa -> container có justify-center
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          teacherDeskPosition: 'center',
+        }}
+      />
+    );
+    expect(deskText.closest('.w-full')).toHaveClass('justify-center');
+
+    // Khi chọn Phải -> container có justify-end
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          teacherDeskPosition: 'right',
+        }}
+      />
+    );
+    expect(deskText.closest('.w-full')).toHaveClass('justify-end');
+  });
+
+  it('hỗ trợ tùy chọn bật/tắt in huy hiệu chức vụ ban cán sự học sinh (showRoleBadges)', () => {
+    // Mặc định: showRoleBadges !== false -> Có huy hiệu chức vụ LT (👑)
+    const { rerender } = render(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          showRoleBadges: true,
+        }}
+      />
+    );
+
+    expect(screen.getByText('LT')).toBeInTheDocument();
+
+    // Khi tắt showRoleBadges: false -> Không còn huy hiệu LT trên bản in
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          showRoleBadges: false,
+        }}
+      />
+    );
+
+    expect(screen.queryByText('LT')).not.toBeInTheDocument();
+  });
+
+  it('hỗ trợ đánh số bàn ngược lại từ Bảng lớp học (reverseDeskNumbering)', () => {
+    // Mặc định (reverseDeskNumbering !== false): Bàn gần Bảng nhất (hàng cuối rIdx = 5) được đánh số BÀN 1 và H1
+    const { rerender } = render(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          reverseDeskNumbering: true,
+        }}
+      />
+    );
+
+    const ban1Elements = screen.getAllByText('BÀN 1');
+    expect(ban1Elements.length).toBe(mockAisles.length);
+    const h1Elements = screen.getAllByText('H1');
+    expect(h1Elements.length).toBe(mockAisles.length);
+
+    // Khi tắt reverseDeskNumbering: false -> Đánh số xuôi từ trên xuống
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          reverseDeskNumbering: false,
+        }}
+      />
+    );
+
+    expect(screen.getAllByText('BÀN 1').length).toBe(mockAisles.length);
+    expect(screen.getAllByText('BÀN 6').length).toBe(mockAisles.length);
   });
 });

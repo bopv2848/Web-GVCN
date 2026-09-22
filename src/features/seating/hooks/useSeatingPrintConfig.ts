@@ -16,6 +16,11 @@ export interface SeatingPrintCustomHeader {
   showClassSize?: boolean;
   classSizeText?: string;
   showDoorArrow?: boolean;
+  teacherDeskPosition?: 'left' | 'center' | 'right';
+  doorPosition?: 'left' | 'right';
+  doorAngle?: number;
+  showRoleBadges?: boolean;
+  reverseDeskNumbering?: boolean;
 }
 
 interface UseSeatingPrintConfigProps {
@@ -70,6 +75,11 @@ export const useSeatingPrintConfig = ({
       showClassSize: true,
       classSizeText: '',
       showDoorArrow: true,
+      teacherDeskPosition: 'center',
+      doorPosition: 'right',
+      doorAngle: 180,
+      showRoleBadges: true,
+      reverseDeskNumbering: true,
     };
   }, [currentClass, userFullName, isRotationEnabled, activeWeekMode, schoolWeekNumber]);
 
@@ -87,6 +97,11 @@ export const useSeatingPrintConfig = ({
           showClassSize: parsed.showClassSize !== false,
           classSizeText: parsed.classSizeText || '',
           showDoorArrow: parsed.showDoorArrow !== false,
+          teacherDeskPosition: parsed.teacherDeskPosition || 'center',
+          doorPosition: parsed.doorPosition || 'right',
+          doorAngle: typeof parsed.doorAngle === 'number' ? parsed.doorAngle : 180,
+          showRoleBadges: parsed.showRoleBadges !== false,
+          reverseDeskNumbering: parsed.reverseDeskNumbering !== false,
         };
       }
     } catch {

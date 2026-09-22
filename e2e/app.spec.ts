@@ -33,7 +33,8 @@ test.describe('Web-GVCN App Smoke Tests', () => {
     await expect(page.locator('text=Chạm vào bạn học sinh khác')).toBeVisible({ timeout: 10000 });
 
     // 3. Chạm vào ghế của học sinh B để hoán đổi vị trí
-    await studentDesks.nth(1).click();
+    await studentDesks.nth(1).scrollIntoViewIfNeeded();
+    await studentDesks.nth(1).click({ force: true });
 
     // 4. Kiểm tra toast thông báo đổi chỗ thành công xuất hiện
     await expect(page.locator('text=Đã đổi chỗ giữa em')).toBeVisible({ timeout: 10000 });

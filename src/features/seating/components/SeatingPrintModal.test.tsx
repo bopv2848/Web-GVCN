@@ -229,11 +229,47 @@ describe('SeatingPrintModal Component', () => {
     );
 
     expect(screen.getByText(/In kèm Mũi tên Cửa Ra Vào/i)).toBeInTheDocument();
-    expect(screen.getByText(/Hành lang Phải/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Bên Phải/i).length).toBeGreaterThanOrEqual(1);
 
     const doorCheckbox = screen.getByLabelText('In kèm Mũi tên Cửa Ra Vào');
     fireEvent.click(doorCheckbox);
     expect(onUpdate).toHaveBeenCalledWith({ showDoorArrow: false });
+  });
+
+  it('cho phép bật/tắt hiển thị Huy hiệu Chức vụ Ban cán sự học sinh trên bản in', () => {
+    const onUpdate = vi.fn();
+    const { rerender } = render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, showRoleBadges: true }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    expect(screen.getByText(/In kèm chức vụ học sinh/i)).toBeInTheDocument();
+
+    const roleCheckbox = screen.getByLabelText('In kèm chức vụ học sinh');
+    expect(roleCheckbox).toBeChecked();
+    fireEvent.click(roleCheckbox);
+    expect(onUpdate).toHaveBeenCalledWith({ showRoleBadges: false });
+
+    // Khi showRoleBadges: false -> Huy hiệu xem trước biến mất
+    rerender(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, showRoleBadges: false }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+    expect(screen.queryByText('LT')).not.toBeInTheDocument();
   });
 
   it('đồng bộ chính xác vị trí Bàn Giáo Viên (Trái, Giữa, Phải) và Cửa Ra Vào trên bản xem trước in', () => {
@@ -281,5 +317,135 @@ describe('SeatingPrintModal Component', () => {
 
     expect(screen.getByText(/Bàn GV Giữa/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Mũi tên Cửa Ra Vào hướng Phải/i)).toBeInTheDocument();
+  });
+
+  it('cho phép tùy biến vị trí Bàn Giáo Viên: Trái - Giữa - Phải và gọi onUpdateHeaderConfig', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={mockConfig}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    // Bấm chọn Trái
+    const leftBtn = screen.getByRole('button', { name: /👈 Trái/i });
+    fireEvent.click(leftBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ teacherDeskPosition: 'left' });
+
+    // Bấm chọn Giữa
+    const centerBtn = screen.getByRole('button', { name: /🎯 Giữa/i });
+    fireEvent.click(centerBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ teacherDeskPosition: 'center' });
+
+    // Bấm chọn Phải
+    const rightBtn = screen.getByRole('button', { name: /👉 Phải/i });
+    fireEvent.click(rightBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ teacherDeskPosition: 'right' });
+  });
+
+  it('cho phép đồng bộ nhanh vị trí Bàn Giáo Viên từ sơ đồ 2D khi bấm nút "Lấy theo vị trí trên sơ đồ 2D"', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, teacherDeskPosition: 'center' }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+        elementsConfig={{
+          teacherDeskPosition: 'left',
+          doorPosition: 'right',
+          doorAngle: 0,
+        }}
+      />
+    );
+
+    const syncBtn = screen.getByRole('button', { name: /Lấy theo vị trí trên sơ đồ 2D \(Bên Trái\)/i });
+    expect(syncBtn).toBeInTheDocument();
+    expect(syncBtn).toHaveTextContent(/Bên Trái/i);
+
+    fireEvent.click(syncBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ teacherDeskPosition: 'left' });
+  });
+
+  it('cho phép tùy biến vị trí và góc xoay mũi tên Cửa Ra Vào trên modal in', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, showDoorArrow: true }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    // Chọn Cửa Bên Trái
+    const leftDoorBtn = screen.getByRole('button', { name: /👈 Bên Trái/i });
+    fireEvent.click(leftDoorBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ doorPosition: 'left' });
+
+    // Chọn góc 90° (Vào Phải)
+    const angle90Btn = screen.getByRole('button', { name: /⇨ Vào Phải/i });
+    fireEvent.click(angle90Btn);
+    expect(onUpdate).toHaveBeenCalledWith({ doorAngle: 90 });
+  });
+
+  it('cho phép đồng bộ nhanh vị trí và góc mở Cửa Ra Vào từ sơ đồ 2D', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, showDoorArrow: true, doorPosition: 'right', doorAngle: 180 }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+        elementsConfig={{
+          teacherDeskPosition: 'center',
+          doorPosition: 'left',
+          doorAngle: 90,
+        }}
+      />
+    );
+
+    const doorSyncBtn = screen.getByRole('button', { name: /Lấy theo vị trí trên sơ đồ 2D \(Cửa Trái • 90°\)/i });
+    expect(doorSyncBtn).toBeInTheDocument();
+
+    fireEvent.click(doorSyncBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ doorPosition: 'left', doorAngle: 90 });
+  });
+
+  it('cho phép bật/tắt tùy chọn đánh số Bàn 1 từ Bảng lớp học trên modal in', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, reverseDeskNumbering: true }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    const checkbox = screen.getByRole('checkbox', { name: /Đánh số Bàn 1 từ Bảng lớp học/i });
+    expect(checkbox).toBeInTheDocument();
+    expect(checkbox).toBeChecked();
+
+    fireEvent.click(checkbox);
+    expect(onUpdate).toHaveBeenCalledWith({ reverseDeskNumbering: false });
   });
 });

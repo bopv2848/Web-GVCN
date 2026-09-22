@@ -111,10 +111,32 @@ export const pdfExportService = {
         windowHeight: isLandscape ? 794 : cloneContainer.scrollHeight,
         onclone: (clonedDoc) => {
           // Bảo vệ triệt để các dấu thanh và chân chữ tiếng Việt trong cây DOM ảo của html2canvas
+          // Gỡ bỏ hoàn toàn clipping mask (overflow: hidden / truncate) trên toàn bộ các ô chỗ ngồi và tên học sinh
           const nameBoxes = clonedDoc.querySelectorAll<HTMLElement>('[data-student-name-box]');
           nameBoxes.forEach((box) => {
-            box.style.textRendering = 'geometricPrecision';
             box.style.overflow = 'visible';
+            const spans = box.querySelectorAll<HTMLElement>('span');
+            spans.forEach((span) => {
+              span.style.overflow = 'visible';
+              span.style.textOverflow = 'clip';
+            });
+          });
+
+          // Đảm bảo các ô bàn và chỗ ngồi không bị giới hạn cắt xén viền chữ
+          const seatCells = clonedDoc.querySelectorAll<HTMLElement>('#seating-print-layout .overflow-hidden');
+          seatCells.forEach((cell) => {
+            cell.style.overflow = 'visible';
+          });
+
+          // Đảm bảo huy hiệu chức vụ học sinh hiển thị sắc nét, không bị cắt xén trong DOM của html2canvas
+          const roleBadges = clonedDoc.querySelectorAll<HTMLElement>('[data-role-badge]');
+          roleBadges.forEach((badge) => {
+            badge.style.overflow = 'visible';
+            const spans = badge.querySelectorAll<HTMLElement>('span');
+            spans.forEach((span) => {
+              span.style.overflow = 'visible';
+              span.style.textOverflow = 'clip';
+            });
           });
         },
       });

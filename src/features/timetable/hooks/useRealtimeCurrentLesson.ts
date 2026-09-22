@@ -41,7 +41,9 @@ export const useRealtimeCurrentLesson = (classId?: string): UseRealtimeCurrentLe
     } catch (err) {
       console.warn('Lỗi nạp TKB cho bảng lớp học:', err);
     } finally {
-      setIsLoading(false);
+      if (typeof window !== 'undefined') {
+        setIsLoading(false);
+      }
     }
   }, [targetClassId]);
 

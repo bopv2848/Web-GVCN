@@ -281,7 +281,7 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
             : isDistanceMode
             ? 'min-h-[7.25rem] sm:min-h-[7.75rem]'
             : 'min-h-[6.5rem] sm:min-h-[7rem]'
-        } h-full p-2 sm:p-2.5 rounded-2xl transition-all duration-200 cursor-grab active:cursor-grabbing flex flex-col justify-between select-none relative ${cardWrapper}`}
+        } h-full px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-2xl transition-all duration-200 cursor-grab active:cursor-grabbing flex flex-col justify-between select-none relative ${cardWrapper}`}
         title={
           isSelected
             ? `Đang chọn ${student.fullName}. Chạm ô khác để chuyển chỗ!`
@@ -356,26 +356,29 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
         </div>
 
         {/* Thân thẻ: Họ tên học sinh (Tách biệt Họ đệm và TÊN CHÍNH TO RÕ NỔI BẬT cho người ngồi xa) */}
-        <div className="mt-0.5 flex-1 flex flex-col justify-center items-center text-center px-0.5 w-full">
+        <div className="mt-0.5 flex-1 flex flex-col justify-center items-center text-center px-0.5 w-full min-w-0 overflow-hidden">
           {studentNameLines.hasSplit ? (
-            <div className="text-center w-full space-y-0.5">
+            <div className="text-center w-full space-y-0.5 min-w-0">
               <span
                 style={{ fontSize: `${compensatedSizes.firstLinePx}px` }}
+                title={student.fullName}
                 className={`block leading-tight truncate ${firstLineClass}`}
               >
                 {isSelected && '👉 '}{studentNameLines.firstLine}
               </span>
               <span
                 style={{ fontSize: `${compensatedSizes.secondLinePx}px` }}
+                title={student.fullName}
                 className={`block leading-tight truncate ${secondLineClass}`}
               >
                 {studentNameLines.secondLine}
               </span>
             </div>
           ) : (
-            <div className="flex items-center justify-center w-full min-h-[26px] my-auto">
+            <div className="flex items-center justify-center w-full min-h-[26px] my-auto min-w-0">
               <p
                 style={{ fontSize: `${compensatedSizes.singleLinePx}px` }}
+                title={student.fullName}
                 className={`break-words text-center w-full py-0.5 leading-normal ${singleLineClass}`}
               >
                 {isSelected && '👉 '}

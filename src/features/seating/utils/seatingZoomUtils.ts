@@ -20,7 +20,9 @@ export function computeCompensatedNameSizes(
   zoomLevel: number | undefined,
   isLargeText: boolean,
   isLongName: boolean,
-  isVeryLongName: boolean
+  isVeryLongName: boolean,
+  secondLineLength?: number,
+  firstLineLength?: number
 ): CompensatedNameSizes {
   const effectiveZoom = zoomLevel && zoomLevel > 0 ? zoomLevel : 100;
   const zoomScale = effectiveZoom / 100;
@@ -68,38 +70,75 @@ export function computeCompensatedNameSizes(
 
   // Khi mức zoom bình thường (>= 60%):
   if (isLargeText) {
-    // Chế độ Chữ Siêu To: Bù nhẹ khi zoom trong khoảng 60% - 85%
+    // Chế độ Chữ Siêu To: Tên to rõ nhưng không tràn khung thẻ
     const scaleFactor = Math.min(1, zoomScale);
-    if (isVeryLongName) {
-      return {
-        firstLinePx: Math.round(12 / scaleFactor),
-        secondLinePx: Math.round(19 / scaleFactor),
-        singleLinePx: Math.round(20 / scaleFactor),
-        isDeepZoom: false,
-      };
-    } else if (isLongName) {
-      return {
-        firstLinePx: Math.round(13 / scaleFactor),
-        secondLinePx: Math.round(22 / scaleFactor),
-        singleLinePx: Math.round(23 / scaleFactor),
-        isDeepZoom: false,
-      };
+    let baseSecondPx = 22;
+    if (secondLineLength !== undefined) {
+      if (secondLineLength >= 10) {
+        baseSecondPx = 15;
+      } else if (secondLineLength >= 8) {
+        baseSecondPx = 16.5;
+      } else {
+        baseSecondPx = 18.5;
+      }
     } else {
-      return {
-        firstLinePx: Math.round(14 / scaleFactor),
-        secondLinePx: Math.round(26 / scaleFactor),
-        singleLinePx: Math.round(25 / scaleFactor),
-        isDeepZoom: false,
-      };
+      baseSecondPx = isVeryLongName ? 19 : isLongName ? 22 : 26;
     }
+
+    let baseFirstPx = 13;
+    if (firstLineLength !== undefined) {
+      if (firstLineLength >= 14) {
+        baseFirstPx = 11;
+      } else if (firstLineLength >= 10) {
+        baseFirstPx = 12;
+      } else {
+        baseFirstPx = 13;
+      }
+    } else {
+      baseFirstPx = isVeryLongName ? 12 : isLongName ? 13 : 14;
+    }
+
+    const baseSinglePx = isVeryLongName ? 20 : isLongName ? 23 : 25;
+
+    return {
+      firstLinePx: Math.round(baseFirstPx / scaleFactor),
+      secondLinePx: Math.round(baseSecondPx / scaleFactor),
+      singleLinePx: Math.round(baseSinglePx / scaleFactor),
+      isDeepZoom: false,
+    };
   }
 
-  // Chế độ Chuẩn (xem bình thường cự ly gần)
-  if (isVeryLongName) {
-    return { firstLinePx: 10, secondLinePx: 13, singleLinePx: 13, isDeepZoom: false };
+  // Chế độ Chuẩn (xem bình thường cự ly gần): Tự động co giãn theo độ dài ký tự
+  let secondLinePx = 15;
+  if (secondLineLength !== undefined) {
+    if (secondLineLength >= 10) {
+      secondLinePx = 12;
+    } else if (secondLineLength >= 8) {
+      secondLinePx = 13;
+    } else {
+      secondLinePx = 14;
+    }
+  } else if (isVeryLongName) {
+    secondLinePx = 13;
   } else if (isLongName) {
-    return { firstLinePx: 11, secondLinePx: 14, singleLinePx: 14, isDeepZoom: false };
-  } else {
-    return { firstLinePx: 11.5, secondLinePx: 15, singleLinePx: 15, isDeepZoom: false };
+    secondLinePx = 14;
   }
+
+  let firstLinePx = 11.5;
+  if (firstLineLength !== undefined) {
+    if (firstLineLength >= 14) {
+      firstLinePx = 9.5;
+    } else if (firstLineLength >= 10) {
+      firstLinePx = 10.5;
+    } else {
+      firstLinePx = 11.5;
+    }
+  } else if (isVeryLongName) {
+    firstLinePx = 10;
+  } else if (isLongName) {
+    firstLinePx = 11;
+  }
+
+  const singleLinePx = isVeryLongName ? 13 : isLongName ? 14 : 15;
+  return { firstLinePx, secondLinePx, singleLinePx, isDeepZoom: false };
 }

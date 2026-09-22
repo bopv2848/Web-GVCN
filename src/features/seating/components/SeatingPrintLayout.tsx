@@ -64,6 +64,121 @@ const getAisleTheme = (aisleName: string, subTitle: string, isMonochrome?: boole
   };
 };
 
+/**
+ * Hiển thị biểu tượng đồ dùng học tập dạng vector SVG sắc nét tuyệt đối,
+ * chống vỡ hình, mờ nhòe hay bị cắt xén khi chuyển đổi sang PDF và in ấn.
+ */
+const renderPrintSupplyIcon = (item: string, isMonochrome?: boolean) => {
+  const strokeColor = isMonochrome ? '#000000' : undefined;
+
+  switch (item) {
+    case '📚':
+    case '📖':
+      return (
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={strokeColor || '#2563eb'}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
+          <path d="M6 6h10" />
+        </svg>
+      );
+    case '✏️':
+    case '🖊️':
+      return (
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={strokeColor || '#d97706'}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+          <path d="m15 5 4 4" />
+        </svg>
+      );
+    case '📐':
+    case '📏':
+      return (
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={strokeColor || '#059669'}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+        </svg>
+      );
+    case '🥛':
+    case '🥤':
+      return (
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={strokeColor || '#0284c7'}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+        </svg>
+      );
+    case '🧴':
+      return (
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={strokeColor || '#0d9488'}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect width="18" height="10" x="3" y="7" rx="2" />
+          <path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2" />
+        </svg>
+      );
+    case '📝':
+    case '🧮':
+      return (
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={strokeColor || '#4f46e5'}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect width="16" height="20" x="4" y="2" rx="2" />
+          <line x1="8" x2="16" y1="6" y2="6" />
+          <line x1="8" x2="16" y1="10" y2="10" />
+          <line x1="8" x2="12" y1="14" y2="14" />
+        </svg>
+      );
+    default:
+      return <span className="text-[11px] leading-none">{item}</span>;
+  }
+};
+
 import {
   getStudentPrintFontSize,
   splitStudentName,
@@ -84,6 +199,11 @@ export interface SeatingPrintCustomHeader {
   showClassSize?: boolean;
   classSizeText?: string;
   showDoorArrow?: boolean;
+  teacherDeskPosition?: 'left' | 'center' | 'right';
+  doorPosition?: 'left' | 'right';
+  doorAngle?: number;
+  showRoleBadges?: boolean;
+  reverseDeskNumbering?: boolean;
 }
 
 interface SeatingPrintLayoutProps {
@@ -118,11 +238,13 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
   femaleStudentsCount,
 }) => {
   const cleanClassName = (className || '6A6').replace(/^lớp\s+/i, '').trim();
-  const teacherDeskPos = elementsConfig?.teacherDeskPosition || 'right';
-  const doorPos = elementsConfig?.doorPosition || 'right';
-  const doorAngle = elementsConfig?.doorAngle ?? 180;
-  const isPointingLeft = doorAngle >= 90 && doorAngle < 270;
+  const teacherDeskPos = customHeader?.teacherDeskPosition || 'center';
+  const doorPos = customHeader?.doorPosition || elementsConfig?.doorPosition || 'right';
+  const doorAngle = customHeader?.doorAngle ?? elementsConfig?.doorAngle ?? 180;
+  const isPointingLeft = doorAngle >= 135 && doorAngle < 315;
   const showDoorArrow = customHeader?.showDoorArrow !== false;
+  const showRoleBadges = customHeader?.showRoleBadges !== false;
+  const reverseDeskNumbering = customHeader?.reverseDeskNumbering !== false;
   const isMonochrome = customHeader?.colorMode === 'monochrome';
 
   const displaySchool = customHeader?.schoolName?.trim() || schoolName || 'TRƯỜNG THCS TÂN HẢI';
@@ -232,7 +354,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
 
       {/* 3. Lưới các Dãy Bàn Học (Chiếm trọn không gian chiều dọc) */}
       <div
-        className="grid gap-2 w-full flex-1 min-h-0"
+        className="grid gap-1.5 w-full flex-1 min-h-0"
         style={{
           gridTemplateColumns: `repeat(${aisles.length}, minmax(0, 1fr))`,
         }}
@@ -243,14 +365,14 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
           return (
             <div
               key={aisle.name}
-              className={`border ${theme.border} rounded-xl p-1.5 ${theme.bg} flex flex-col h-full min-h-0`}
+              className={`border ${theme.border} rounded-lg p-1 ${theme.bg} flex flex-col h-full min-h-0`}
             >
               {/* Tiêu đề Dãy với dải màu sắc nét cho máy in màu hoặc viền đen đậm cho máy in laser */}
-              <div className={`text-center py-1 rounded-md border shrink-0 mb-1 ${theme.headerBg}`}>
-                <span className="font-black text-xs uppercase tracking-wide">
+              <div className={`text-center py-0.5 px-1 rounded border shrink-0 mb-0.5 leading-none ${theme.headerBg}`}>
+                <span className="font-black text-[11px] uppercase tracking-tight">
                   DÃY {aisle.name}
                 </span>
-                <span className={`text-[9.5px] font-bold ml-1 ${theme.accentText}`}>
+                <span className={`text-[9px] font-bold ml-1 ${theme.accentText}`}>
                   ({aisle.subTitle.replace(/^\(|\)$/g, '')})
                 </span>
               </div>
@@ -258,6 +380,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
               {/* Các hàng bàn học (Từ Bàn 1 đến Bàn totalRows - giãn đều 100% chiều cao) */}
               <div className="flex-1 flex flex-col justify-between gap-1 min-h-0">
                 {Array.from({ length: totalRows }).map((_, rIdx) => {
+                  const displayDeskNumber = reverseDeskNumbering ? totalRows - rIdx : rIdx + 1;
                   const leftAssign = assignmentGrid.get(`${rIdx}_${aisle.cols[0]}`);
                   const rightAssign = assignmentGrid.get(`${rIdx}_${aisle.cols[1]}`);
                   const supplies = getDeskSupplies(rIdx, aisle.cols[0]);
@@ -265,14 +388,14 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                   const leftStudent = leftAssign?.student;
                   const rightStudent = rightAssign?.student;
 
+                  const leftBadge = (leftStudent && showRoleBadges) ? getPrintRoleBadge(leftStudent.classRole, isMonochrome) : null;
+                  const rightBadge = (rightStudent && showRoleBadges) ? getPrintRoleBadge(rightStudent.classRole, isMonochrome) : null;
+
                   const leftFontSize = leftStudent ? getStudentPrintFontSize(leftStudent.fullName, baseFontSize, autoFitLongNames) : baseFontSize;
                   const leftSplit = leftStudent ? splitStudentName(leftStudent.fullName, nameCase) : null;
 
                   const rightFontSize = rightStudent ? getStudentPrintFontSize(rightStudent.fullName, baseFontSize, autoFitLongNames) : baseFontSize;
                   const rightSplit = rightStudent ? splitStudentName(rightStudent.fullName, nameCase) : null;
-
-                  const leftBadge = leftStudent ? getPrintRoleBadge(leftStudent.classRole, isMonochrome) : null;
-                  const rightBadge = rightStudent ? getPrintRoleBadge(rightStudent.classRole, isMonochrome) : null;
 
                   const leftGroupDot = leftStudent ? getGroupColorDot(leftStudent.groupName) : null;
                   const rightGroupDot = rightStudent ? getGroupColorDot(rightStudent.groupName) : null;
@@ -280,38 +403,60 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                   return (
                     <div
                       key={rIdx}
-                      className={`rounded-lg p-1 bg-white flex-1 min-h-0 flex flex-col justify-between shadow-none ${
+                      className={`rounded-lg bg-white flex-1 min-h-0 flex flex-col overflow-hidden shadow-none ${
                         isMonochrome ? 'border-2 border-slate-900' : 'border-2 border-slate-400'
                       }`}
                     >
-                      {/* Hàng nhãn: Số bàn & Đồ dùng học tập */}
-                      <div className={`flex items-center justify-between text-[9px] font-bold mb-0.5 px-0.5 shrink-0 ${
-                        isMonochrome ? 'text-black font-black' : 'text-slate-600'
-                      }`}>
-                        <span className="font-black text-slate-900">BÀN {rIdx + 1}</span>
+                      {/* Thanh nhãn: Số bàn & Cụm đồ dùng học tập */}
+                      <div
+                        className={`flex items-center justify-between px-1.5 py-0.5 shrink-0 leading-none border-b select-none ${
+                          isMonochrome
+                            ? 'bg-slate-100 border-slate-900 text-black'
+                            : 'bg-slate-100/90 border-slate-300 text-slate-800'
+                        }`}
+                      >
+                        {/* Nhãn Số Bàn: Đậm, to rõ, dễ đọc */}
+                        <span
+                          className={`font-black text-[10px] tracking-wider uppercase ${
+                            isMonochrome ? 'text-black' : 'text-slate-900'
+                          }`}
+                          style={{ fontFamily: "Arial, sans-serif" }}
+                        >
+                          BÀN {displayDeskNumber}
+                        </span>
 
-                        {/* Đồ dùng học tập trên bàn */}
+                        {/* Cụm đồ dùng học tập sinh động và sắc nét */}
                         <div
-                          className="flex items-center gap-0.5 text-[9.5px]"
-                          title={supplies.label}
+                          className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full border shadow-2xs ${
+                            isMonochrome
+                              ? 'bg-white border-slate-900 text-black'
+                              : 'bg-white border-slate-200 text-slate-800'
+                          }`}
+                          title={`Đồ dùng học tập Bàn ${displayDeskNumber}: ${supplies.label}`}
                         >
                           {supplies.items.map((item, idx) => (
-                            <span key={idx}>{item}</span>
+                            <span key={idx} className="flex items-center justify-center">
+                              {renderPrintSupplyIcon(item, isMonochrome)}
+                            </span>
                           ))}
                         </div>
 
-                        <span className={`text-[8px] font-medium ${
-                          isMonochrome ? 'text-slate-700 font-bold' : 'text-slate-400'
-                        }`}>
-                          H{rIdx + 1}
+                        {/* Ký hiệu Hàng */}
+                        <span
+                          className={`text-[8.5px] font-black uppercase ${
+                            isMonochrome ? 'text-slate-800' : 'text-slate-500'
+                          }`}
+                          style={{ fontFamily: "Arial, sans-serif" }}
+                        >
+                          H{displayDeskNumber}
                         </span>
                       </div>
 
                       {/* 2 Chỗ ngồi của bàn */}
-                      <div className="grid grid-cols-2 gap-1 flex-1 min-h-0">
+                      <div className="grid grid-cols-2 gap-0.5 p-0.5 flex-1 min-h-0">
                         {/* Chỗ bên trái */}
                         <div
-                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full ${
+                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-between overflow-hidden h-full ${
                             leftStudent
                               ? isMonochrome
                                 ? 'bg-white border-2 border-slate-900 text-black'
@@ -324,46 +469,54 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                           }`}
                         >
                           {leftStudent ? (
-                            <div className="w-full flex-1 flex flex-col items-center justify-center min-h-0 py-0.5">
-                              <div className="flex items-center justify-center gap-1 w-full my-auto">
-                                {leftGroupDot && !isMonochrome && (
-                                  <span
-                                    className={`w-1.5 h-1.5 rounded-full ${leftGroupDot.bgClass} shrink-0 inline-block`}
-                                    title={leftStudent.groupName}
-                                  />
-                                )}
-                                <div
-                                  data-student-name-box="true"
-                                  className={`font-bold text-center w-full flex flex-col items-center justify-center ${
-                                    isMonochrome ? 'text-black' : 'text-slate-900'
-                                  }`}
-                                  style={{
-                                    fontFamily: "'Times New Roman', Times, Georgia, serif",
-                                    fontSize: `${leftFontSize}px`,
-                                  }}
-                                >
-                                  {leftSplit?.hasSplit ? (
-                                    <>
-                                      <span className="block leading-[1.18] truncate max-w-full">{leftSplit.firstLine}</span>
-                                      <span className="block leading-[1.18] truncate max-w-full">{leftSplit.secondLine}</span>
-                                    </>
-                                  ) : (
-                                    <div className="flex items-center justify-center w-full min-h-[26px] my-auto">
-                                      <span className="block leading-normal truncate max-w-full py-0.5">
-                                        {leftSplit?.fullFormatted || ''}
-                                      </span>
-                                    </div>
+                            <div className="w-full h-full flex flex-col justify-between items-center min-h-0">
+                              <div className="flex-1 w-full flex items-center justify-center min-h-0">
+                                <div className="flex items-center justify-center gap-1 w-full">
+                                  {leftGroupDot && !isMonochrome && (
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full ${leftGroupDot.bgClass} shrink-0 inline-block`}
+                                      title={leftStudent.groupName}
+                                    />
                                   )}
+                                  <div
+                                    data-student-name-box="true"
+                                    className={`font-bold text-center w-full flex flex-col items-center justify-center ${
+                                      isMonochrome ? 'text-black' : 'text-slate-900'
+                                    }`}
+                                    style={{
+                                      fontFamily: "'Times New Roman', Times, Georgia, serif",
+                                      fontSize: `${leftFontSize}px`,
+                                    }}
+                                  >
+                                    {leftSplit?.hasSplit ? (
+                                      <>
+                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-bold">{leftSplit.firstLine}</span>
+                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-black text-[1.04em] tracking-tight">{leftSplit.secondLine}</span>
+                                      </>
+                                    ) : (
+                                      <div className="flex items-center justify-center w-full min-h-[18px]">
+                                        <span className="block leading-tight whitespace-nowrap max-w-full py-0.5 font-black">
+                                          {leftSplit?.fullFormatted || ''}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                               {leftBadge && (
-                                <span
-                                  className={`mt-0.5 px-1 py-0.2 rounded text-[8px] border leading-none inline-flex items-center gap-0.5 shrink-0 ${leftBadge.className}`}
-                                  style={{ fontFamily: "'Times New Roman', Times, Georgia, serif" }}
-                                >
-                                  {leftBadge.icon && <span>{leftBadge.icon}</span>}
-                                  <span>{leftBadge.label}</span>
-                                </span>
+                                <div data-role-badge="true" className="shrink-0 mt-0.5 mb-0.5 text-center leading-none">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[8.5px] leading-[10px] inline-block font-black ${leftBadge.className}`}
+                                    style={{ fontFamily: "Arial, sans-serif" }}
+                                  >
+                                    {leftBadge.icon && (
+                                      <span className="mr-0.5 inline-block text-[8px] leading-none">
+                                        {leftBadge.icon}
+                                      </span>
+                                    )}
+                                    <span className="inline-block leading-none">{leftBadge.label}</span>
+                                  </span>
+                                </div>
                               )}
                             </div>
                           ) : (
@@ -378,7 +531,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
 
                         {/* Chỗ bên phải */}
                         <div
-                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-center overflow-hidden h-full ${
+                          className={`border rounded px-1 py-0.5 text-center flex flex-col items-center justify-between overflow-hidden h-full ${
                             rightStudent
                               ? isMonochrome
                                 ? 'bg-white border-2 border-slate-900 text-black'
@@ -391,46 +544,54 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                           }`}
                         >
                           {rightStudent ? (
-                            <div className="w-full flex-1 flex flex-col items-center justify-center min-h-0 py-0.5">
-                              <div className="flex items-center justify-center gap-1 w-full my-auto">
-                                {rightGroupDot && !isMonochrome && (
-                                  <span
-                                    className={`w-1.5 h-1.5 rounded-full ${rightGroupDot.bgClass} shrink-0 inline-block`}
-                                    title={rightStudent.groupName}
-                                  />
-                                )}
-                                <div
-                                  data-student-name-box="true"
-                                  className={`font-bold text-center w-full flex flex-col items-center justify-center ${
-                                    isMonochrome ? 'text-black' : 'text-slate-900'
-                                  }`}
-                                  style={{
-                                    fontFamily: "'Times New Roman', Times, Georgia, serif",
-                                    fontSize: `${rightFontSize}px`,
-                                  }}
-                                >
-                                  {rightSplit?.hasSplit ? (
-                                    <>
-                                      <span className="block leading-[1.18] truncate max-w-full">{rightSplit.firstLine}</span>
-                                      <span className="block leading-[1.18] truncate max-w-full">{rightSplit.secondLine}</span>
-                                    </>
-                                  ) : (
-                                    <div className="flex items-center justify-center w-full min-h-[26px] my-auto">
-                                      <span className="block leading-normal truncate max-w-full py-0.5">
-                                        {rightSplit?.fullFormatted || ''}
-                                      </span>
-                                    </div>
+                            <div className="w-full h-full flex flex-col justify-between items-center min-h-0">
+                              <div className="flex-1 w-full flex items-center justify-center min-h-0">
+                                <div className="flex items-center justify-center gap-1 w-full">
+                                  {rightGroupDot && !isMonochrome && (
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full ${rightGroupDot.bgClass} shrink-0 inline-block`}
+                                      title={rightStudent.groupName}
+                                    />
                                   )}
+                                  <div
+                                    data-student-name-box="true"
+                                    className={`font-bold text-center w-full flex flex-col items-center justify-center ${
+                                      isMonochrome ? 'text-black' : 'text-slate-900'
+                                    }`}
+                                    style={{
+                                      fontFamily: "'Times New Roman', Times, Georgia, serif",
+                                      fontSize: `${rightFontSize}px`,
+                                    }}
+                                  >
+                                    {rightSplit?.hasSplit ? (
+                                      <>
+                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-bold">{rightSplit.firstLine}</span>
+                                        <span className="block leading-[1.12] whitespace-nowrap max-w-full font-black text-[1.04em] tracking-tight">{rightSplit.secondLine}</span>
+                                      </>
+                                    ) : (
+                                      <div className="flex items-center justify-center w-full min-h-[18px]">
+                                        <span className="block leading-tight whitespace-nowrap max-w-full py-0.5 font-black">
+                                          {rightSplit?.fullFormatted || ''}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
                               {rightBadge && (
-                                <span
-                                  className={`mt-0.5 px-1 py-0.2 rounded text-[8px] border leading-none inline-flex items-center gap-0.5 shrink-0 ${rightBadge.className}`}
-                                  style={{ fontFamily: "'Times New Roman', Times, Georgia, serif" }}
-                                >
-                                  {rightBadge.icon && <span>{rightBadge.icon}</span>}
-                                  <span>{rightBadge.label}</span>
-                                </span>
+                                <div data-role-badge="true" className="shrink-0 mt-0.5 mb-0.5 text-center leading-none">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[8.5px] leading-[10px] inline-block font-black ${rightBadge.className}`}
+                                    style={{ fontFamily: "Arial, sans-serif" }}
+                                  >
+                                    {rightBadge.icon && (
+                                      <span className="mr-0.5 inline-block text-[8px] leading-none">
+                                        {rightBadge.icon}
+                                      </span>
+                                    )}
+                                    <span className="inline-block leading-none">{rightBadge.label}</span>
+                                  </span>
+                                </div>
                               )}
                             </div>
                           ) : (
@@ -461,25 +622,26 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
           <div className={`flex w-full ${doorPos === 'left' ? 'justify-start pl-0.5' : 'justify-end pr-0.5'}`}>
             <ClassroomDoorArrowSVG
               isPointingLeft={isPointingLeft}
+              doorAngle={doorAngle}
               isMonochrome={isMonochrome}
               className="w-22 sm:w-26 h-5 shrink-0"
             />
           </div>
         )}
 
-        {/* Hàng 2: Bàn Giáo Viên (nằm phía trên so với Bảng, hơi thụt vào so với Cửa) */}
+        {/* Hàng 2: Bàn Giáo Viên (nằm phía trên so với Bảng, tùy biến vị trí Trái / Giữa / Phải) */}
         <div className={`flex w-full ${
           teacherDeskPos === 'left'
             ? 'justify-start pl-4 sm:pl-6'
-            : teacherDeskPos === 'center'
-            ? 'justify-center'
-            : 'justify-end pr-4 sm:pr-6'
+            : teacherDeskPos === 'right'
+            ? 'justify-end pr-4 sm:pr-6'
+            : 'justify-center'
         }`}>
-          <div className={`py-0.5 px-2.5 rounded-lg font-bold text-[9.5px] flex items-center gap-1 shrink-0 ${
+          <div className={`h-5 px-3 rounded-lg font-bold text-[9.5px] inline-flex items-center justify-center gap-1.5 shrink-0 leading-none ${
             isMonochrome ? 'bg-white border-2 border-slate-900 text-black font-black' : 'bg-amber-50 border border-amber-400 text-amber-900'
           }`}>
-            <span>👩‍🏫</span>
-            <span>{elementsConfig?.teacherDeskLabel || 'Bàn Giáo Viên'}</span>
+            <span className="relative -top-[1px] leading-none text-[11px]">👩‍🏫</span>
+            <span className="relative -top-[0.5px] leading-none tracking-wide">{elementsConfig?.teacherDeskLabel || 'Bàn Giáo Viên'}</span>
           </div>
         </div>
 

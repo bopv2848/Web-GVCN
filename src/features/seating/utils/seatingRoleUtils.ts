@@ -92,22 +92,33 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
   const short = getShortRole(role);
   if (!short) return null;
 
+  const lower = (role || '').toLowerCase();
+
   if (isMonochrome) {
+    let icon: string | undefined;
+    if (short === 'LT' || lower.includes('lớp trưởng')) icon = '👑';
+    else if (short === 'PHT' || (lower.includes('phó') && lower.includes('học'))) icon = '📘';
+    else if (short === 'PLĐ' || (lower.includes('phó') && lower.includes('lao động'))) icon = '🧹';
+    else if (short === 'PVTM' || (lower.includes('phó') && (lower.includes('văn') || lower.includes('thể')))) icon = '🎨';
+    else if (short.startsWith('TT') || lower.includes('tổ trưởng')) icon = '🚩';
+    else if (short.startsWith('TP') || lower.includes('tổ phó')) icon = '🌱';
+    else if (short === 'CĐ' || lower.includes('cờ đỏ')) icon = '⭐';
+    else if (short === 'TQ' || lower.includes('thủ quỹ')) icon = '💰';
+    else if (short === 'BT' || lower.includes('bí thư')) icon = '🎖️';
+
     return {
       label: short,
-      icon: short === 'LT' ? '👑' : short.startsWith('TT') ? '🚩' : undefined,
-      className: 'bg-black text-white border border-black font-black',
+      icon,
+      className: 'bg-slate-100 text-slate-950 shadow-[0_0_0_1px_rgba(15,23,42,0.9)] font-black',
     };
   }
-
-  const lower = (role || '').toLowerCase();
 
   // Lớp trưởng: Vàng Kim Hoàng Gia
   if (short === 'LT' || lower.includes('lớp trưởng')) {
     return {
       label: short,
       icon: '👑',
-      className: 'bg-amber-100 text-amber-950 border-amber-400 font-black shadow-xs',
+      className: 'bg-amber-100 text-amber-950 shadow-[0_0_0_1px_rgba(217,119,6,0.7)] font-black',
     };
   }
   // Lớp phó học tập: Xanh Dương Tri Thức
@@ -115,7 +126,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '📘',
-      className: 'bg-blue-100 text-blue-950 border-blue-400 font-black shadow-xs',
+      className: 'bg-blue-100 text-blue-950 shadow-[0_0_0_1px_rgba(37,99,235,0.7)] font-black',
     };
   }
   // Lớp phó lao động: Xanh Ngọc Cần Cù
@@ -123,7 +134,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '🧹',
-      className: 'bg-teal-100 text-teal-950 border-teal-400 font-black shadow-xs',
+      className: 'bg-teal-100 text-teal-950 shadow-[0_0_0_1px_rgba(13,148,136,0.7)] font-black',
     };
   }
   // Lớp phó văn thể mỹ: Hồng Nghệ Thuật
@@ -131,7 +142,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '🎨',
-      className: 'bg-pink-100 text-pink-950 border-pink-400 font-black shadow-xs',
+      className: 'bg-pink-100 text-pink-950 shadow-[0_0_0_1px_rgba(219,39,119,0.7)] font-black',
     };
   }
   // Tổ trưởng: Đỏ Cờ Tiên Phong
@@ -139,7 +150,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '🚩',
-      className: 'bg-rose-100 text-rose-950 border-rose-400 font-black shadow-xs',
+      className: 'bg-rose-100 text-rose-950 shadow-[0_0_0_1px_rgba(225,29,72,0.7)] font-black',
     };
   }
   // Tổ phó: Xanh Lá Mầm Non
@@ -147,7 +158,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '🌱',
-      className: 'bg-emerald-100 text-emerald-950 border-emerald-400 font-black shadow-xs',
+      className: 'bg-emerald-100 text-emerald-950 shadow-[0_0_0_1px_rgba(5,150,105,0.7)] font-black',
     };
   }
   // Cờ đỏ: Đỏ Tươi
@@ -155,7 +166,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '⭐',
-      className: 'bg-red-100 text-red-950 border-red-400 font-black shadow-xs',
+      className: 'bg-red-100 text-red-950 shadow-[0_0_0_1px_rgba(220,38,38,0.7)] font-black',
     };
   }
   // Thủ quỹ: Vàng Cam
@@ -163,7 +174,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '💰',
-      className: 'bg-yellow-100 text-yellow-950 border-yellow-400 font-black shadow-xs',
+      className: 'bg-yellow-100 text-yellow-950 shadow-[0_0_0_1px_rgba(202,138,4,0.7)] font-black',
     };
   }
   // Bí thư: Xanh Đậm Đoàn
@@ -171,14 +182,14 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     return {
       label: short,
       icon: '🎖️',
-      className: 'bg-indigo-100 text-indigo-950 border-indigo-400 font-black shadow-xs',
+      className: 'bg-indigo-100 text-indigo-950 shadow-[0_0_0_1px_rgba(79,70,229,0.7)] font-black',
     };
   }
 
   // Mặc định
   return {
     label: short,
-    className: 'bg-slate-100 text-slate-800 border-slate-300 font-bold',
+    className: 'bg-slate-100 text-slate-800 shadow-[0_0_0_1px_rgba(148,163,184,0.7)] font-bold',
   };
 };
 

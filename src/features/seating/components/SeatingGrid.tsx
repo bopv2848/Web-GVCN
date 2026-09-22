@@ -192,13 +192,13 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
       <div
         className={`grid grid-cols-1 ${
           aisles.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-4'
-        } ${isFullscreen ? 'gap-3 sm:gap-4' : 'gap-6'} min-w-[760px]`}
+        } ${isFullscreen ? 'gap-2.5 sm:gap-3' : 'gap-2.5 sm:gap-3.5 md:gap-4'} min-w-[760px]`}
       >
         {aisles.map((aisle) => (
           <div
             key={aisle.name}
             className={`${
-              isFullscreen ? 'p-2.5 sm:p-3 space-y-2.5 rounded-2xl' : 'p-4 rounded-3xl space-y-4'
+              isFullscreen ? 'p-2 sm:p-2.5 space-y-2 rounded-2xl' : 'p-2.5 sm:p-3 space-y-3 rounded-2xl sm:rounded-3xl'
             } transition-colors bg-slate-50/80 border-2 border-slate-300 shadow-sm hover:border-slate-400`}
           >
             {/* Header Dãy / Tổ */}
@@ -245,16 +245,16 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
                 return (
                   <div
                     key={rIdx}
-                    className={`p-2 rounded-2xl transition-all ${
+                    className={`p-1.5 sm:p-2 rounded-2xl transition-all ${
                       isDeskInCluster
                         ? 'bg-rose-100/70 border-2 border-rose-500 ring-2 ring-rose-400/40 shadow-sm'
                         : 'bg-white border-2 border-slate-300 hover:border-slate-400 shadow-xs'
                     }`}
                   >
                     {/* Nhãn số bàn & Cụm đồ dùng học tập 2D */}
-                    <div className="relative flex items-center justify-between px-1 mb-1.5 text-[10px] font-bold text-slate-500 min-h-[24px]">
+                    <div className="relative flex items-center justify-between px-1 mb-1 text-[10px] font-bold text-slate-500 min-h-[22px]">
                       {/* Góc trái: Số bàn */}
-                      <span className="font-black shrink-0 z-10 px-1.5 py-0.5 rounded text-[10.5px] bg-slate-100/90 text-slate-800 border border-slate-200">
+                      <span className="font-black shrink-0 z-10 px-1.5 py-0.5 rounded text-[10px] bg-slate-100/90 text-slate-800 border border-slate-200">
                         BÀN {rIdx + 1}
                       </span>
 
@@ -264,7 +264,7 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
                         return (
                           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                             <div
-                              className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100/90 border border-slate-200 shadow-2xs text-[11px] normal-case font-normal select-none"
+                              className="pointer-events-auto flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100/90 border border-slate-200 shadow-2xs text-[10.5px] normal-case font-normal select-none"
                               title={`Đồ dùng học tập Bàn ${rIdx + 1}: ${supplies.label}`}
                             >
                               {supplies.items.map((item, idx) => (
@@ -291,7 +291,7 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
                     </div>
 
                     {/* 2 Chỗ ngồi của bàn */}
-                    <div className="grid grid-cols-2 gap-2 items-stretch">
+                    <div className="grid grid-cols-2 gap-1.5 sm:gap-2 items-stretch">
                       <DeskCell
                         student={leftAssign?.student}
                         rowIndex={rIdx}

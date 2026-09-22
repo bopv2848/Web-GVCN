@@ -41,6 +41,11 @@ describe('useSeatingPrintConfig Hook', () => {
     expect(result.current.headerConfig.autoFitLongNames).toBe(true);
     expect(result.current.headerConfig.showClassSize).toBe(true);
     expect(result.current.headerConfig.showDoorArrow).toBe(true);
+    expect(result.current.headerConfig.teacherDeskPosition).toBe('center');
+    expect(result.current.headerConfig.doorPosition).toBe('right');
+    expect(result.current.headerConfig.doorAngle).toBe(180);
+    expect(result.current.headerConfig.showRoleBadges).toBe(true);
+    expect(result.current.headerConfig.reverseDeskNumbering).toBe(true);
   });
 
   it('cập nhật và lưu nhớ cấu hình tùy biến vào localStorage', () => {
@@ -64,6 +69,11 @@ describe('useSeatingPrintConfig Hook', () => {
         nameCase: 'uppercase',
         autoFitLongNames: false,
         showDoorArrow: false,
+        teacherDeskPosition: 'left',
+        doorPosition: 'left',
+        doorAngle: 90,
+        showRoleBadges: false,
+        reverseDeskNumbering: false,
       });
     });
 
@@ -71,6 +81,11 @@ describe('useSeatingPrintConfig Hook', () => {
     expect(result.current.headerConfig.teacherName).toBe('Thầy Phan Văn Bộ (CN)');
     expect(result.current.headerConfig.appliedDate).toBe('15/09/2026');
     expect(result.current.headerConfig.showDoorArrow).toBe(false);
+    expect(result.current.headerConfig.teacherDeskPosition).toBe('left');
+    expect(result.current.headerConfig.doorPosition).toBe('left');
+    expect(result.current.headerConfig.doorAngle).toBe(90);
+    expect(result.current.headerConfig.showRoleBadges).toBe(false);
+    expect(result.current.headerConfig.reverseDeskNumbering).toBe(false);
     expect(result.current.headerConfig.colorMode).toBe('monochrome');
     expect(result.current.headerConfig.fontSize).toBe(12);
     expect(result.current.headerConfig.nameCase).toBe('uppercase');
@@ -85,6 +100,11 @@ describe('useSeatingPrintConfig Hook', () => {
     expect(parsed.fontSize).toBe(12);
     expect(parsed.nameCase).toBe('uppercase');
     expect(parsed.autoFitLongNames).toBe(false);
+    expect(parsed.teacherDeskPosition).toBe('left');
+    expect(parsed.doorPosition).toBe('left');
+    expect(parsed.doorAngle).toBe(90);
+    expect(parsed.showRoleBadges).toBe(false);
+    expect(parsed.reverseDeskNumbering).toBe(false);
   });
 
   it('khôi phục lại thông tin mặc định khi gọi resetHeaderConfig', () => {

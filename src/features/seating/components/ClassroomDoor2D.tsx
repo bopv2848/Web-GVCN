@@ -8,19 +8,27 @@ interface ClassroomDoor2DProps {
 }
 
 export interface ClassroomDoorArrowSVGProps {
-  isPointingLeft: boolean;
+  isPointingLeft?: boolean;
+  doorAngle?: number;
   isMonochrome?: boolean;
   className?: string;
 }
 
 export const ClassroomDoorArrowSVG: React.FC<ClassroomDoorArrowSVGProps> = ({
-  isPointingLeft,
+  isPointingLeft: isPointingLeftProp,
+  doorAngle,
   isMonochrome = false,
   className = 'w-32 sm:w-36 h-8 sm:h-9.5',
 }) => {
   const strokeColor = isMonochrome ? '#000000' : '#0f172a';
   const textColor = isMonochrome ? 'fill-black' : 'fill-slate-950';
   const strokeWidth = isMonochrome ? '3' : '2.5';
+
+  let isPointingLeft = isPointingLeftProp ?? true;
+  if (doorAngle !== undefined) {
+    const norm = ((doorAngle % 360) + 360) % 360;
+    isPointingLeft = norm >= 135 && norm < 315;
+  }
 
   return (
     <svg
@@ -39,8 +47,16 @@ export const ClassroomDoorArrowSVG: React.FC<ClassroomDoorArrowSVGProps> = ({
             strokeLinejoin="round"
             strokeLinecap="round"
           />
+          {doorAngle !== undefined && (
+            <g transform="translate(133, 20)">
+              <circle r="6" fill={isMonochrome ? '#ffffff' : '#f8fafc'} stroke={strokeColor} strokeWidth="1.5" />
+              <g transform={`rotate(${doorAngle})`}>
+                <path d="M 0 -4.5 L 2.8 3 L 0 1.5 L -2.8 3 Z" fill={strokeColor} />
+              </g>
+            </g>
+          )}
           <text
-            x="85"
+            x={doorAngle !== undefined ? "75" : "85"}
             y="24.5"
             textAnchor="middle"
             className={`font-serif font-black text-sm select-none pointer-events-none ${textColor}`}
@@ -60,8 +76,16 @@ export const ClassroomDoorArrowSVG: React.FC<ClassroomDoorArrowSVGProps> = ({
             strokeLinejoin="round"
             strokeLinecap="round"
           />
+          {doorAngle !== undefined && (
+            <g transform="translate(17, 20)">
+              <circle r="6" fill={isMonochrome ? '#ffffff' : '#f8fafc'} stroke={strokeColor} strokeWidth="1.5" />
+              <g transform={`rotate(${doorAngle})`}>
+                <path d="M 0 -4.5 L 2.8 3 L 0 1.5 L -2.8 3 Z" fill={strokeColor} />
+              </g>
+            </g>
+          )}
           <text
-            x="65"
+            x={doorAngle !== undefined ? "75" : "65"}
             y="24.5"
             textAnchor="middle"
             className={`font-serif font-black text-sm select-none pointer-events-none ${textColor}`}
@@ -280,7 +304,7 @@ export const ClassroomDoor2D: React.FC<ClassroomDoor2DProps> = ({
             : undefined
         }
       >
-        <ClassroomDoorArrowSVG isPointingLeft={isPointingLeft} />
+        <ClassroomDoorArrowSVG isPointingLeft={isPointingLeft} doorAngle={doorAngle} />
 
         {/* Nút xoay nhanh nhỏ ở góc */}
         {isInteractive && (

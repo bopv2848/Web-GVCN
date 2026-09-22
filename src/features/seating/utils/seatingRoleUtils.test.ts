@@ -64,12 +64,12 @@ describe('seatingRoleUtils', () => {
       const ltBadge = getPrintRoleBadge('Lớp trưởng', true);
       expect(ltBadge).not.toBeNull();
       expect(ltBadge?.label).toBe('LT');
-      expect(ltBadge?.className).toContain('bg-black text-white');
+      expect(ltBadge?.className).toContain('text-slate-950');
 
       const phtBadge = getPrintRoleBadge('Lớp phó học tập', true);
       expect(phtBadge).not.toBeNull();
       expect(phtBadge?.label).toBe('PHT');
-      expect(phtBadge?.className).toContain('bg-black text-white');
+      expect(phtBadge?.className).toContain('text-slate-950');
     });
   });
 });

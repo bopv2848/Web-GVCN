@@ -149,28 +149,28 @@ export const DeskCell: React.FC<DeskCellProps> = ({
     // Chế độ Chữ Siêu To: Tên chính cực to rõ, phóng lớn cho tầm nhìn xa
     if (isVeryLongName) {
       firstLineClass = 'text-[11.5px] sm:text-[12.5px] font-bold text-slate-700 leading-tight';
-      secondLineClass = 'text-[18px] sm:text-[20px] md:text-[22px] font-black text-slate-950 tracking-tight leading-tight';
+      secondLineClass = 'text-[15.5px] sm:text-[17px] font-extrabold text-slate-950 tracking-tight leading-tight';
     } else if (isLongName) {
-      firstLineClass = 'text-[12.5px] sm:text-[13.5px] font-bold text-slate-700 leading-tight';
-      secondLineClass = 'text-[21px] sm:text-[23px] md:text-[26px] font-black text-slate-950 tracking-tight leading-tight';
+      firstLineClass = 'text-[12px] sm:text-[13px] font-bold text-slate-700 leading-tight';
+      secondLineClass = 'text-[17px] sm:text-[18.5px] font-extrabold text-slate-950 tracking-tight leading-tight';
     } else {
-      firstLineClass = 'text-[13.5px] sm:text-[14.5px] font-extrabold text-slate-700 leading-tight';
-      secondLineClass = 'text-[24px] sm:text-[27px] md:text-[30px] font-black text-slate-950 tracking-tight leading-tight';
+      firstLineClass = 'text-[12.5px] sm:text-[13.5px] font-extrabold text-slate-700 leading-tight';
+      secondLineClass = 'text-[18.5px] sm:text-[20px] font-extrabold text-slate-950 tracking-tight leading-tight';
     }
-    singleLineClass = 'text-[22px] sm:text-[25px] md:text-[29px] font-black text-slate-950 tracking-tight leading-normal';
+    singleLineClass = 'text-[18px] sm:text-[20px] font-extrabold text-slate-950 tracking-tight leading-normal';
   } else {
     // Chế độ Chuẩn (xem gần trên máy tính)
     if (isVeryLongName) {
       firstLineClass = 'text-[9.5px] sm:text-[10px] font-semibold text-slate-600 leading-tight';
-      secondLineClass = 'text-[12.5px] sm:text-[13.5px] font-black text-slate-900 tracking-tight leading-tight';
+      secondLineClass = 'text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 tracking-tight leading-tight';
     } else if (isLongName) {
-      firstLineClass = 'text-[10.5px] sm:text-[11px] font-semibold text-slate-600 leading-tight';
-      secondLineClass = 'text-[13.5px] sm:text-[14.5px] font-black text-slate-900 tracking-tight leading-tight';
+      firstLineClass = 'text-[10px] sm:text-[10.5px] font-semibold text-slate-600 leading-tight';
+      secondLineClass = 'text-[12.5px] sm:text-[13px] font-extrabold text-slate-900 tracking-tight leading-tight';
     } else {
-      firstLineClass = 'text-[11px] sm:text-[11.5px] font-semibold text-slate-600 leading-tight';
-      secondLineClass = 'text-[14.5px] sm:text-[15.5px] font-black text-slate-900 tracking-tight leading-tight';
+      firstLineClass = 'text-[10.5px] sm:text-[11px] font-semibold text-slate-600 leading-tight';
+      secondLineClass = 'text-[13px] sm:text-[13.5px] font-extrabold text-slate-900 tracking-tight leading-tight';
     }
-    singleLineClass = 'text-[14.5px] sm:text-[15.5px] font-black text-slate-900 tracking-tight leading-normal';
+    singleLineClass = 'text-[13px] sm:text-[14px] font-extrabold text-slate-900 tracking-tight leading-normal';
   }
 
   // Tự động tính toán bù trừ tỷ lệ cỡ chữ theo mức Zoom (Zoom Compensation)
@@ -178,7 +178,9 @@ export const DeskCell: React.FC<DeskCellProps> = ({
     zoomLevel,
     isLargeTextMode,
     isLongName,
-    isVeryLongName
+    isVeryLongName,
+    studentNameLines.secondLine.length,
+    studentNameLines.firstLine.length
   );
 
   return (
@@ -196,7 +198,7 @@ export const DeskCell: React.FC<DeskCellProps> = ({
           : isLargeTextMode
           ? 'min-h-[7.25rem] sm:min-h-[7.75rem]'
           : 'min-h-[6.5rem] sm:min-h-[7rem]'
-      } h-full p-2.5 rounded-2xl transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between select-none ${cardStyle}`}
+      } h-full px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-2xl transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between select-none ${cardStyle}`}
       title={
         isSelectedForSwap
           ? `Đang chọn ${student.fullName}. Chạm vào bạn khác hoặc ghế trống để đổi chỗ!`
@@ -270,26 +272,29 @@ export const DeskCell: React.FC<DeskCellProps> = ({
       </div>
 
       {/* Tên học sinh (Canh giữa & Tự động co giãn cỡ chữ, đồng bộ đưa chữ lót + tên xuống hàng dưới) */}
-      <div className="mt-1 flex-1 flex flex-col justify-center items-center text-center px-0.5 w-full">
+      <div className="mt-1 flex-1 flex flex-col justify-center items-center text-center px-0.5 w-full min-w-0 overflow-hidden">
         {studentNameLines.hasSplit ? (
-          <div className="text-center w-full space-y-0.5">
+          <div className="text-center w-full space-y-0.5 min-w-0">
             <span
               style={{ fontSize: `${compensatedSizes.firstLinePx}px` }}
+              title={student.fullName}
               className={`block leading-tight truncate ${firstLineClass}`}
             >
               {isSelectedForSwap && '👉 '}{studentNameLines.firstLine}
             </span>
             <span
               style={{ fontSize: `${compensatedSizes.secondLinePx}px` }}
+              title={student.fullName}
               className={`block leading-tight truncate ${secondLineClass}`}
             >
               {studentNameLines.secondLine}
             </span>
           </div>
         ) : (
-          <div className="flex items-center justify-center w-full min-h-[26px] my-auto">
+          <div className="flex items-center justify-center w-full min-h-[26px] my-auto min-w-0">
             <span
               style={{ fontSize: `${compensatedSizes.singleLinePx}px` }}
+              title={student.fullName}
               className={`block text-center w-full truncate leading-normal py-0.5 ${singleLineClass}`}
             >
               {isSelectedForSwap && '👉 '}{student.fullName}

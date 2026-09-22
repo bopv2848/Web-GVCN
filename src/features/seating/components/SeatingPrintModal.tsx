@@ -33,10 +33,17 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
   femaleStudents,
   elementsConfig,
 }) => {
-  const doorPos = elementsConfig?.doorPosition || 'right';
-  const doorAngle = elementsConfig?.doorAngle ?? 180;
-  const isPointingLeft = doorAngle >= 90 && doorAngle < 270;
-  const teacherDeskPos = elementsConfig?.teacherDeskPosition || 'right';
+  const doorPos = headerConfig.doorPosition || elementsConfig?.doorPosition || 'right';
+  const doorAngle = headerConfig.doorAngle ?? elementsConfig?.doorAngle ?? 180;
+  const isPointingLeft = doorAngle >= 135 && doorAngle < 315;
+  const sceneDoorPos = elementsConfig?.doorPosition || 'right';
+  const sceneDoorAngle = elementsConfig?.doorAngle ?? 180;
+  const isDoorSynced = doorPos === sceneDoorPos && doorAngle === sceneDoorAngle;
+
+  const teacherDeskPos = headerConfig.teacherDeskPosition || 'center';
+  const sceneDeskPos = elementsConfig?.teacherDeskPosition || 'right';
+  const sceneDeskPosText = sceneDeskPos === 'left' ? 'Bên Trái' : sceneDeskPos === 'center' ? 'Ở Giữa' : 'Bên Phải';
+  const isSyncedWithScene = teacherDeskPos === sceneDeskPos;
 
   const handlePrint = () => {
     // Đóng modal để nhường toàn bộ khung nhìn cho trang in A4 sơ đồ, sau đó mở hộp thoại in
@@ -209,13 +216,22 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                       onChange={(e) => onUpdateHeaderConfig({ showClassSize: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-10 h-5.5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-primary" />
+                    <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 cursor-pointer shrink-0" />
                   </label>
                   <div>
-                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <span>👥</span>
-                      <span>In kèm Sĩ số lớp cạnh tên phòng học</span>
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <span>👥</span>
+                        <span>In kèm Sĩ số lớp cạnh tên phòng học</span>
+                      </span>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border transition-colors ${
+                        headerConfig.showClassSize !== false
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}>
+                        {headerConfig.showClassSize !== false ? 'BẬT' : 'TẮT'}
+                      </span>
+                    </div>
                     <p className="text-[11px] text-slate-500">
                       Mặc định: <strong className="text-slate-700">{defaultClassSizeText}</strong> (Tự động cập nhật theo danh sách lớp)
                     </p>
@@ -237,8 +253,44 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
               </div>
             </div>
 
-            {/* Tùy chọn In Mũi tên Cửa Ra Vào trên bản in A4 / PDF */}
-            <div className="md:col-span-2 pt-2 border-t border-slate-200/80">
+            {/* Tùy chọn In kèm Chức vụ Ban cán sự học sinh (LT, TT, TP...) trên bản in A4 / PDF */}
+            <div className="md:col-span-2 pt-2.5 border-t border-slate-200/80 space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      aria-label="In kèm chức vụ học sinh"
+                      checked={headerConfig.showRoleBadges !== false}
+                      onChange={(e) => onUpdateHeaderConfig({ showRoleBadges: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 cursor-pointer shrink-0" />
+                  </label>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <span>👑</span>
+                        <span>In kèm chức vụ học sinh (LT, TT, TP...)</span>
+                      </span>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border transition-colors ${
+                        headerConfig.showRoleBadges !== false
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}>
+                        {headerConfig.showRoleBadges !== false ? 'BẬT' : 'TẮT'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Hiển thị huy hiệu ban cán sự lớp dưới tên học sinh. Bỏ chọn nếu Thầy muốn bản in tinh giản, tên học sinh to và thoáng hơn.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Tùy chọn In Mũi tên Cửa Ra Vào trên bản in A4 / PDF (Vị trí & Hướng mở cửa) */}
+            <div className="md:col-span-2 pt-2.5 border-t border-slate-200/80 space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2.5">
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -249,32 +301,215 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                       onChange={(e) => onUpdateHeaderConfig({ showDoorArrow: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-10 h-5.5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-primary" />
+                    <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 cursor-pointer shrink-0" />
                   </label>
                   <div>
-                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <span>🚪</span>
-                      <span>In kèm Mũi tên Cửa Ra Vào ({doorPos === 'left' ? 'Hành lang Trái' : 'Hành lang Phải'})</span>
-                    </span>
-                    <p className="text-[11px] text-slate-500">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <span>🚪</span>
+                        <span>In kèm Mũi tên Cửa Ra Vào</span>
+                      </span>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border transition-colors ${
+                        headerConfig.showDoorArrow !== false
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}>
+                        {headerConfig.showDoorArrow !== false ? 'BẬT' : 'TẮT'}
+                      </span>
+                      {headerConfig.showDoorArrow !== false && (
+                        <button
+                          type="button"
+                          onClick={() => onUpdateHeaderConfig({ doorPosition: sceneDoorPos, doorAngle: sceneDoorAngle })}
+                          className={`text-[10.5px] font-bold flex items-center gap-1 cursor-pointer px-2 py-0.5 rounded-lg border transition-all ${
+                            isDoorSynced
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs'
+                              : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 hover:text-blue-800'
+                          }`}
+                          title={`Đồng bộ vị trí và góc mở Cửa theo sơ đồ 2D (hiện tại: ${sceneDoorPos === 'left' ? 'Cửa Trái' : 'Cửa Phải'} • ${sceneDoorAngle}°)`}
+                        >
+                          <span>{isDoorSynced ? '✓' : '🔄'}</span>
+                          <span>Lấy theo vị trí trên sơ đồ 2D ({sceneDoorPos === 'left' ? 'Cửa Trái' : 'Cửa Phải'} • {sceneDoorAngle}°)</span>
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
                       Hiển thị dấu mũi tên &quot;Cửa ra vào&quot; trên sơ đồ A4/PDF để BGH và giáo viên nắm rõ hướng vào lớp
                     </p>
                   </div>
                 </div>
+              </div>
 
-                {headerConfig.showDoorArrow !== false && (
-                  <div className="flex items-center gap-2 px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700">
-                    <span className="flex items-center gap-1">
-                      <span>Vị trí:</span>
-                      <strong className="text-blue-700">{doorPos === 'left' ? 'Bên Trái' : 'Bên Phải'}</strong>
-                    </span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1">
-                      <span>Mũi tên:</span>
-                      <strong className="text-emerald-700">{isPointingLeft ? 'Chỉ sang Trái ⇦' : 'Chỉ sang Phải ⇨'}</strong>
+              {headerConfig.showDoorArrow !== false && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-slate-100/80 rounded-xl border border-slate-200/90 text-xs">
+                  {/* Chọn vị trí cửa */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-bold text-slate-600 shrink-0">Vị trí:</span>
+                    <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateHeaderConfig({ doorPosition: 'left' })}
+                        className={`py-1 px-2.5 rounded-md text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                          doorPos === 'left'
+                            ? 'bg-white text-primary shadow-xs ring-1 ring-slate-300'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <span>👈</span>
+                        <span>Bên Trái</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateHeaderConfig({ doorPosition: 'right' })}
+                        className={`py-1 px-2.5 rounded-md text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                          doorPos === 'right'
+                            ? 'bg-white text-primary shadow-xs ring-1 ring-slate-300'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        <span>👉</span>
+                        <span>Bên Phải</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Chọn hướng mũi tên / góc mở cửa */}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-bold text-slate-600 shrink-0">Hướng mũi tên:</span>
+                    <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg">
+                      {[
+                        { label: '⇦ Vào Trái', a: 180 },
+                        { label: '⇨ Vào Phải', a: 90 },
+                        { label: '⬇ Xuống', a: 270 },
+                        { label: '⬆ Lên', a: 0 },
+                      ].map((item) => (
+                        <button
+                          key={item.a}
+                          type="button"
+                          onClick={() => onUpdateHeaderConfig({ doorAngle: item.a })}
+                          className={`py-1 px-2 rounded-md text-[10.5px] font-bold transition-all cursor-pointer ${
+                            doorAngle === item.a
+                              ? 'bg-white text-primary shadow-xs ring-1 ring-slate-300'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                          title={`Xoay mũi tên cửa sang ${item.label} (${item.a}°)`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-[10px] font-black text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">
+                      {doorAngle}°
                     </span>
                   </div>
-                )}
+                </div>
+              )}
+            </div>
+
+            {/* Tùy chọn Vị trí Bàn Giáo Viên trên bản in A4 / PDF (Trái - Giữa - Phải & Nút Lấy theo sơ đồ 2D) */}
+            <div className="md:col-span-2 pt-2.5 border-t border-slate-200/80 space-y-1.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <span>👩‍🏫</span>
+                      <span>Vị trí Bàn Giáo Viên trên bản in A4</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateHeaderConfig({ teacherDeskPosition: sceneDeskPos })}
+                      className={`text-[10.5px] font-bold flex items-center gap-1 cursor-pointer px-2 py-0.5 rounded-lg border transition-all ${
+                        isSyncedWithScene
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300 shadow-2xs'
+                          : 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 hover:text-blue-800'
+                      }`}
+                      title={`Lấy theo vị trí trên sơ đồ 2D/3D (hiện tại: ${sceneDeskPosText})`}
+                    >
+                      <span>{isSyncedWithScene ? '✓' : '🔄'}</span>
+                      <span>Lấy theo vị trí trên sơ đồ 2D ({sceneDeskPosText})</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Tùy biến vị trí linh hoạt theo thực tế phòng học (mặc định canh giữa phía trên Bảng lớp học)
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ teacherDeskPosition: 'left' })}
+                    className={`py-1 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      teacherDeskPos === 'left'
+                        ? 'bg-white text-primary shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>👈</span>
+                    <span>Trái</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ teacherDeskPosition: 'center' })}
+                    className={`py-1 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      teacherDeskPos === 'center'
+                        ? 'bg-white text-primary shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>🎯</span>
+                    <span>Giữa</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ teacherDeskPosition: 'right' })}
+                    className={`py-1 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      teacherDeskPos === 'right'
+                        ? 'bg-white text-primary shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>👉</span>
+                    <span>Phải</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Tùy chọn Đánh số Bàn 1 từ Bảng lớp học (Quy chuẩn sơ đồ lớp học Việt Nam) */}
+            <div className="md:col-span-2 pt-2.5 border-t border-slate-200/80 space-y-1.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      aria-label="Đánh số Bàn 1 từ Bảng lớp học"
+                      checked={headerConfig.reverseDeskNumbering !== false}
+                      onChange={(e) => onUpdateHeaderConfig({ reverseDeskNumbering: e.target.checked })}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 cursor-pointer shrink-0" />
+                  </label>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                        <span>🔢</span>
+                        <span>Đánh số Bàn 1 từ Bảng lớp học</span>
+                      </span>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border transition-colors ${
+                        headerConfig.reverseDeskNumbering !== false
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                      }`}>
+                        {headerConfig.reverseDeskNumbering !== false ? 'BẬT' : 'TẮT'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {headerConfig.reverseDeskNumbering !== false
+                        ? 'Bàn 1 (H1) là hàng đầu tiên trước mặt Bảng & Giáo viên (Bàn 1 ➔ Bàn 6 tính từ Bảng lên cuối lớp).'
+                        : 'Đánh số theo thứ tự từ trên xuống dưới (Bàn 1 ở hàng trên cùng xa bảng nhất).'
+                      }
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -538,6 +773,16 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                     >
                       <span className="block leading-tight">{s1.firstLine}</span>
                       <span className="block leading-tight">{s1.secondLine}</span>
+                      {headerConfig.showRoleBadges !== false && (
+                        <span className={`mt-1 px-1.5 py-0.5 rounded text-[8.5px] leading-none inline-flex items-center gap-0.5 font-bold ${
+                          headerConfig.colorMode === 'monochrome'
+                            ? 'bg-slate-200 text-black shadow-[0_0_0_1px_rgba(15,23,42,0.9)]'
+                            : 'bg-amber-100 text-amber-950 shadow-[0_0_0_1px_rgba(217,119,6,0.7)]'
+                        }`}>
+                          <span>👑</span>
+                          <span>LT</span>
+                        </span>
+                      )}
                     </div>
                   );
                 })()}
@@ -573,24 +818,26 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                 <div className={`flex w-full ${doorPos === 'left' ? 'justify-start pl-0.5' : 'justify-end pr-0.5'}`}>
                   <ClassroomDoorArrowSVG
                     isPointingLeft={isPointingLeft}
+                    doorAngle={doorAngle}
                     isMonochrome={headerConfig.colorMode === 'monochrome'}
                     className="w-20 h-4.5 shrink-0"
                   />
                 </div>
               )}
 
-              {/* Tầng 2: Bàn Giáo Viên (phía trên Bảng, hơi thụt vào so với Cửa) */}
+              {/* Tầng 2: Bàn Giáo Viên (phía trên Bảng, tùy biến vị trí Trái / Giữa / Phải) */}
               <div className={`flex w-full ${
                 teacherDeskPos === 'left'
                   ? 'justify-start pl-4'
-                  : teacherDeskPos === 'center'
-                  ? 'justify-center'
-                  : 'justify-end pr-4'
+                  : teacherDeskPos === 'right'
+                  ? 'justify-end pr-4'
+                  : 'justify-center'
               }`}>
-                <span className={`px-2 py-0.5 rounded font-bold text-[9px] flex items-center gap-1 shrink-0 ${
+                <span className={`h-5 px-3 rounded-lg font-bold text-[9px] inline-flex items-center justify-center gap-1.5 shrink-0 leading-none ${
                   headerConfig.colorMode === 'monochrome' ? 'bg-white border border-black text-black font-black' : 'bg-amber-50 border border-amber-300 text-amber-900'
                 }`}>
-                  👩‍🏫 {elementsConfig?.teacherDeskLabel || 'Bàn Giáo Viên'}
+                  <span className="relative -top-[1px] leading-none text-[11px]">👩‍🏫</span>
+                  <span className="relative -top-[0.5px] leading-none tracking-wide">{elementsConfig?.teacherDeskLabel || 'Bàn Giáo Viên'}</span>
                 </span>
               </div>
 
