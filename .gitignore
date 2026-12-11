@@ -33,6 +33,7 @@ dist-ssr
 coverage
 playwright-report
 test-results
+.lighthouseci
 
 # Supabase CLI temp
 supabase/.temp/

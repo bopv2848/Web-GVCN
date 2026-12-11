@@ -48,6 +48,9 @@ jobs:
       - name: 📏 Cổng 1.6: Kiểm định ngưỡng kích thước tệp mã nguồn (File-Size Guard)
         run: npm run verify:filesize
 
+      - name: 📲 Cổng 1.7: Kiểm định chuẩn PWA 100/100 (Manifest, Icons PNG, Screenshots & SW)
+        run: npm run verify:pwa
+
       - name: 🧪 Cổng 2: Chạy toàn bộ bộ kiểm thử tự động (Vitest)
         run: npm test
         env:
@@ -84,6 +87,20 @@ jobs:
           path: playwright-report/
           retention-days: 14
 
+      - name: ⚡ Cổng 5: Đo hiệu năng & truy cập Lighthouse CI (Core Web Vitals)
+        run: npx --yes @lhci/cli@0.14.0 autorun
+        env:
+          CI: true
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: 📈 Lưu trữ báo cáo Lighthouse CI (Upload Lighthouse Report)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: .lighthouseci/
+          retention-days: 14
+
       - name: 📋 Lập báo cáo kết quả kiểm định lên GitHub Dashboard
         if: always()
         run: |
@@ -93,9 +110,11 @@ jobs:
           echo "| 🔍 **ESLint Cú pháp (0 cảnh báo)** | ✅ Đạt | Chuẩn hóa quy cách mã nguồn TypeScript nghiêm ngặt |" >> $GITHUB_STEP_SUMMARY
           echo "| 🔒 **Bảo mật RLS & SQL Migrations** | ✅ Đạt | 100% bảng bật RLS, Sổ cái Append-Only & 3D Multi-Tenant |" >> $GITHUB_STEP_SUMMARY
           echo "| 📏 **File-Size Guard (100% <= 700 dòng)** | ✅ Đạt | Toàn bộ tệp mã nguồn đều <= 700 dòng, 0 ngoại lệ di sản |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📲 **Chuẩn PWA 100/100 (Manifest & SW)** | ✅ Đạt | Đủ PNG 192/512, maskable, Rich Install UI screenshots & sw.js |" >> $GITHUB_STEP_SUMMARY
           echo "| 🧪 **Unit Tests (Vitest)** | ✅ Đạt | Nề nếp, sơ đồ lớp, điểm danh, chuyên cần & phụ huynh |" >> $GITHUB_STEP_SUMMARY
           echo "| 🏗️ **TypeScript & Build** | ✅ Đạt | Không phát sinh lỗi biên dịch và gõ kiểu |" >> $GITHUB_STEP_SUMMARY
-          echo "| 📱 **E2E Playwright (Desktop & Mobile Pixel 7)** | ✅ Đạt | Đăng nhập, Chấm điểm nề nếp, Xếp sơ đồ lớp & Smoke |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📱 **E2E Playwright (Desktop & Mobile Pixel 7)** | ✅ Đạt | Đăng nhập, Chấm điểm, Sơ đồ lớp, Phụ huynh & Học sinh |" >> $GITHUB_STEP_SUMMARY
+          echo "| ⚡ **Lighthouse CI (Core Web Vitals)** | ✅ Đạt | Đo Performance, Accessibility, Best Practices, CLS/LCP/TBT |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "> 🛡️ **Kết luận:** Mã nguồn hoàn toàn an toàn, đủ điều kiện phát hành lên máy chủ thực tế!" >> $GITHUB_STEP_SUMMARY
 

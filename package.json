@@ -9,11 +9,14 @@
     "lint": "eslint . --max-warnings=0",
     "verify:rls": "node scripts/verify_rls_sql.js",
     "verify:filesize": "node scripts/verify_file_sizes.js",
+    "verify:pwa": "node scripts/verify_pwa_readiness.js",
+    "audit:lighthouse": "npx --yes @lhci/cli@0.14.0 autorun",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "prepare": "husky"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.7",
@@ -45,7 +48,9 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.19",
     "globals": "^15.15.0",
+    "husky": "^9.1.7",
     "jsdom": "^26.0.0",
+    "lint-staged": "^17.7.0",
     "postcss": "^8.5.2",
     "prettier": "^3.5.1",
     "tailwindcss": "^3.4.17",
@@ -53,5 +58,10 @@
     "typescript-eslint": "^8.68.0",
     "vite": "^6.1.0",
     "vitest": "^3.0.5"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --max-warnings=0"
+    ]
   }
 }
