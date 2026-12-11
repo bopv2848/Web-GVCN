@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from '../../../components/common/Button';
 import { pointsService, type CreateCategoryParams } from '../services/pointsService';
-import type { PointCategory } from '../../../types/points';
+import type { CategoryGroup, PointCategory } from '../../../types/points';
 
 interface AddCategoryFormProps {
   isOpen: boolean;
@@ -11,6 +11,14 @@ interface AddCategoryFormProps {
   onCategoryCreated: (newCategory: PointCategory) => void;
 }
 
+const CATEGORY_GROUPS_CONFIG: Array<{ group: CategoryGroup; label: string; icon: string }> = [
+  { group: 'Học tập', label: 'Học tập', icon: '📚' },
+  { group: 'Nề nếp', label: 'Nề nếp', icon: '🏫' },
+  { group: 'Vệ sinh', label: 'Vệ sinh', icon: '🧹' },
+  { group: 'Phong trào', label: 'Phong trào', icon: '🚩' },
+  { group: 'Điểm thưởng', label: 'Điểm thưởng', icon: '🎁' },
+];
+
 export const AddCategoryForm: React.FC<AddCategoryFormProps> = ({
   isOpen,
   onClose,
@@ -19,7 +27,7 @@ export const AddCategoryForm: React.FC<AddCategoryFormProps> = ({
   onCategoryCreated,
 }) => {
   const [title, setTitle] = useState('');
-  const [categoryGroup, setCategoryGroup] = useState<'Học tập' | 'Nề nếp' | 'Phong trào' | 'Đột xuất'>('Nề nếp');
+  const [categoryGroup, setCategoryGroup] = useState<CategoryGroup>('Nề nếp');
   const [points, setPoints] = useState(5);
   const [stars, setStars] = useState(5);
   const [isLoading, setIsLoading] = useState(false);
@@ -135,23 +143,24 @@ export const AddCategoryForm: React.FC<AddCategoryFormProps> = ({
         {/* Nhóm tiêu chí */}
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-1">
-            Nhóm tiêu chí:
+            Nhóm nội dung:
           </label>
-          <div className="grid grid-cols-4 gap-2">
-            {(['Học tập', 'Nề nếp', 'Phong trào', 'Đột xuất'] as const).map((grp) => (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
+            {CATEGORY_GROUPS_CONFIG.map((item) => (
               <button
-                key={grp}
+                key={item.group}
                 type="button"
-                onClick={() => setCategoryGroup(grp)}
-                className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  categoryGroup === grp
+                onClick={() => setCategoryGroup(item.group)}
+                className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  categoryGroup === item.group
                     ? pointType === 'add'
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                       : 'bg-rose-600 text-white border-rose-600 shadow-xs'
                     : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                {grp}
+                <span>{item.icon}</span>
+                <span>{item.label}</span>
               </button>
             ))}
           </div>

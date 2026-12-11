@@ -52,6 +52,10 @@ export const RandomStudentModal: React.FC<RandomStudentModalProps> = ({
   const [applySpeedBonus, setApplySpeedBonus] = React.useState<boolean>(true);
   const lastBeepedRef = React.useRef<number | null>(null);
 
+  const winnerStudentId = winner?.student.id;
+  const partnerStudentId = winner?.partnerStudent?.id;
+  const firstGroupId = winner?.groupStudents?.[0]?.id;
+
   // Reset trạng thái khi bốc trúng học sinh/đôi bạn/nhóm mới
   React.useEffect(() => {
     setAwardedPoints(null);
@@ -66,7 +70,7 @@ export const RandomStudentModal: React.FC<RandomStudentModalProps> = ({
     setCustomMinutesInput('');
     setApplySpeedBonus(true);
     lastBeepedRef.current = null;
-  }, [winner?.student.id, winner?.partnerStudent?.id, winner?.groupStudents?.[0]?.id]);
+  }, [winnerStudentId, partnerStudentId, firstGroupId]);
 
   // Logic đếm lùi từng giây
   React.useEffect(() => {

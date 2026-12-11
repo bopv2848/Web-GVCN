@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { confirmDialog, promptDialog, showToast } from '../../../services/feedbackService';
 
 export interface SpinHistoryItem {
   id: string;
@@ -86,13 +87,16 @@ export const PresentationSidePanel: React.FC<PresentationSidePanelProps> = ({
     }
   }, [notes, storageKey]);
 
-  const handleApplyTemplate = (templateContent: string) => {
+  const handleApplyTemplate = async (templateContent: string) => {
     if (notes.trim()) {
-      if (
-        window.confirm(
-          'Thầy có muốn thay thế nội dung hiện tại bằng mẫu này không?\n- Bấm OK: Thay thế hoàn toàn\n- Bấm Cancel: Nối tiếp vào cuối ghi chú'
-        )
-      ) {
+      const shouldReplace = await confirmDialog({
+        title: 'Áp dụng mẫu dặn dò',
+        message: 'Thầy có muốn thay thế nội dung hiện tại bằng mẫu này không?',
+        confirmLabel: 'Thay thế hoàn toàn',
+        cancelLabel: 'Nối vào cuối',
+        variant: 'default',
+      });
+      if (shouldReplace) {
         setNotes(templateContent);
       } else {
         setNotes((prev) => `${prev}\n\n--- Mẫu bổ sung ---\n${templateContent}`);
@@ -103,16 +107,18 @@ export const PresentationSidePanel: React.FC<PresentationSidePanelProps> = ({
   };
 
   // Lưu mẫu dặn dò riêng của Thầy vào máy tính
-  const handleSaveCustomTemplate = () => {
+  const handleSaveCustomTemplate = async () => {
     if (!notes.trim()) {
-      alert('Vui lòng nhập nội dung ghi chú dặn dò trước khi lưu thành mẫu!');
+      showToast('Vui lòng nhập nội dung ghi chú dặn dò trước khi lưu thành mẫu!', 'warning');
       return;
     }
 
-    const templateName = window.prompt(
-      'Đặt tên cho mẫu dặn dò riêng của Thầy:',
-      `Mẫu dặn dò ${customTemplates.length + 1}`
-    );
+    const templateName = await promptDialog({
+      title: 'Lưu mẫu dặn dò riêng',
+      message: 'Đặt tên cho mẫu dặn dò riêng của Thầy:',
+      defaultValue: `Mẫu dặn dò ${customTemplates.length + 1}`,
+      placeholder: 'Nhập tên mẫu dặn dò...',
+    });
 
     if (!templateName || !templateName.trim()) return;
 
@@ -133,9 +139,10 @@ export const PresentationSidePanel: React.FC<PresentationSidePanelProps> = ({
   };
 
   // Xóa mẫu dặn dò riêng
-  const handleDeleteCustomTemplate = (id: string, e: React.MouseEvent) => {
+  const handleDeleteCustomTemplate = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm('Thầy có chắc chắn muốn xóa mẫu dặn dò này không?')) {
+    const confirmed = await confirmDialog('Thầy có chắc chắn muốn xóa mẫu dặn dò này không?');
+    if (confirmed) {
       const nextTemplates = customTemplates.filter((t) => t.id !== id);
       setCustomTemplates(nextTemplates);
       try {

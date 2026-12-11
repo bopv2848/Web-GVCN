@@ -32,6 +32,14 @@ export const ParentStudentProfileCard: React.FC<ParentStudentProfileCardProps> =
             <p className="text-xs text-slate-500 font-semibold mt-0.5">
               {student.className} • {student.groupName} • {student.classRole}
             </p>
+            {student.goals && (
+              <div className="flex items-center gap-1.5 mt-1.5">
+                <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200 inline-flex items-center gap-1 truncate max-w-xs md:max-w-md">
+                  <span>🎯</span>
+                  <span className="truncate">Mục tiêu: {student.goals}</span>
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 ﻿import React, { useState } from 'react';
 import type { Student } from '../../../types/student';
 import { Button } from '../../../components/common/Button';
+import { showToast } from '../../../services/feedbackService';
 
 interface DeleteStudentModalProps {
   isOpen: boolean;
@@ -26,7 +27,7 @@ export const DeleteStudentModal: React.FC<DeleteStudentModalProps> = ({
       onClose();
     } catch (err: unknown) {
       const error = err as { message?: string };
-      alert(error.message || 'Không thể xóa học sinh. Vui lòng thử lại.');
+      showToast(error.message || 'Không thể xóa học sinh. Vui lòng thử lại.', 'error');
     } finally {
       setIsDeleting(false);
     }

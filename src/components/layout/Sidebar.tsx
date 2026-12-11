@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { allNavItems } from './navItems';
 import { cn } from '../../utils/cn';
 import type { UserRole } from '../../types/auth';
+import { PwaInstallButton } from '../common/PwaInstallButton';
 
 export const Sidebar: React.FC = () => {
   const { user } = useAuth();
@@ -93,6 +94,11 @@ export const Sidebar: React.FC = () => {
           );
         })}
       </nav>
+
+      {/* Nút Cài đặt ứng dụng PWA */}
+      <div className="px-3 pt-2 pb-1 border-t border-indigo-900/40">
+        <PwaInstallButton variant="sidebar" />
+      </div>
 
       {/* Footer Branding */}
       <div className="p-4 border-t border-indigo-900/50 text-center text-indigo-300 text-[11px] font-medium">

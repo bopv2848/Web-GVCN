@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { PresentationSidePanel, type SpinHistoryItem } from './PresentationSidePanel';
+import * as feedbackService from '../../../services/feedbackService';
 
 describe('PresentationSidePanel Component', () => {
   const mockHistory: SpinHistoryItem[] = [
@@ -113,9 +114,9 @@ describe('PresentationSidePanel Component', () => {
     expect(textarea.value).toContain('Đánh giá nề nếp & chuyên cần tuần qua');
   });
 
-  it('cho phép Thầy lưu mẫu riêng tùy chỉnh và xóa mẫu riêng', () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('Mẫu Dặn Dò Riêng 6A6');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('cho phép Thầy lưu mẫu riêng tùy chỉnh và xóa mẫu riêng', async () => {
+    const promptSpy = vi.spyOn(feedbackService, 'promptDialog').mockResolvedValue('Mẫu Dặn Dò Riêng 6A6');
+    const confirmSpy = vi.spyOn(feedbackService, 'confirmDialog').mockResolvedValue(true);
 
     render(
       <PresentationSidePanel
@@ -136,7 +137,9 @@ describe('PresentationSidePanel Component', () => {
     fireEvent.click(saveCustomBtn);
 
     // Mẫu riêng đã được thêm vào danh sách mẫu của Thầy
-    expect(screen.getByText('Mẫu Dặn Dò Riêng 6A6')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Mẫu Dặn Dò Riêng 6A6')).toBeInTheDocument();
+    });
 
     // Nút xóa mẫu riêng (✕)
     const deleteBtn = screen.getByTitle('Xóa mẫu riêng này');
@@ -144,7 +147,12 @@ describe('PresentationSidePanel Component', () => {
     fireEvent.click(deleteBtn);
 
     // Mẫu đã bị xóa khỏi danh sách
-    expect(screen.queryByText('Mẫu Dặn Dò Riêng 6A6')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText('Mẫu Dặn Dò Riêng 6A6')).not.toBeInTheDocument();
+    });
+
+    promptSpy.mockRestore();
+    confirmSpy.mockRestore();
   });
 
   it('hiển thị huy hiệu nhiệm vụ đã gán (assignedTask) trong danh sách bốc thăm', () => {

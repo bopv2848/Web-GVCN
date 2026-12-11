@@ -12,6 +12,6 @@ export const CLOUD_TEST_CLASS_INFO: ClassInfo = {
   themeTitle: 'CHUYẾN TÀU THANH XUÂN 6A6 • [DỮ LIỆU THỬ NGHIỆM SUPABASE]',
   themeMonth: 'CHỦ ĐIỂM THÁNG 9: MÔI TRƯỜNG TEST ĐÁM MÂY',
   bannerUrl: undefined,
-  logoUrl: '/logo-truong-thcs-Tan-Hai.jpg',
+  logoUrl: '/logo-truong-thcs-Tan-Hai.webp',
   isDemo: true,
 };

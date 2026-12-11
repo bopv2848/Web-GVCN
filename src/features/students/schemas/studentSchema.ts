@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 
 export const studentSchema = z.object({
   fullName: z
@@ -17,7 +17,7 @@ export const studentSchema = z.object({
     ),
   groupId: z.string().uuid('Tổ thi đua không hợp lệ').optional().nullable(),
   classRole: z.string().optional().default('Thành viên'),
-  boardingType: z.enum(['Bán trú', 'Ngoại trú', 'Nội trú']).optional().default('Bán trú'),
+  boardingType: z.enum(['Bán trú', 'Ngoại trú', 'Nội trú']).optional().default('Ngoại trú'),
   goals: z.string().max(500, 'Mục tiêu không vượt quá 500 ký tự').optional().default(''),
   talents: z.string().max(500, 'Năng khiếu không vượt quá 500 ký tự').optional().default(''),
   avatarUrl: z.string().url('Đường dẫn ảnh không hợp lệ').optional().nullable(),

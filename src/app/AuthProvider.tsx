@@ -13,7 +13,7 @@ const fallbackClass: ClassInfo = {
   academicYear: '2026 - 2027',
   themeTitle: 'CHUYẾN TÀU THANH XUÂN 6A6 • GVCN THẦY PHAN VĂN BỘ',
   themeMonth: 'CHỦ ĐIỂM THÁNG 9: TRUYỀN THỐNG NHÀ TRƯỜNG',
-  logoUrl: '/logo-truong-thcs-Tan-Hai.jpg',
+  logoUrl: '/logo-truong-thcs-Tan-Hai.webp',
   isDemo: false,
 };
 

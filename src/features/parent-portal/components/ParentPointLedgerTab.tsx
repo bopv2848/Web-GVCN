@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { ParentStudentPortalData } from '../types';
+import { formatTransactionAcademicTime } from '../../../utils/academicWeekUtils';
 
 interface ParentPointLedgerTabProps {
   data: ParentStudentPortalData;
@@ -19,11 +20,8 @@ export const ParentPointLedgerTab: React.FC<ParentPointLedgerTabProps> = ({ data
 
   const formatDate = (iso: string) => {
     try {
-      const d = new Date(iso);
-      return `${d.toLocaleDateString('vi-VN')} lúc ${d.toLocaleTimeString('vi-VN', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })}`;
+      const timeInfo = formatTransactionAcademicTime(iso);
+      return `${timeInfo.fullDayName}, ${timeInfo.dateStr} (${timeInfo.weekLabel}) lúc ${timeInfo.timeStr}`;
     } catch {
       return iso;
     }

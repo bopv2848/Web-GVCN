@@ -30,12 +30,20 @@ export const getShortRole = (role?: string): string => {
   // Lớp trưởng
   if (lower.includes('lớp trưởng') || lower === 'lt') return 'LT';
 
-  // Lớp phó học tập
-  if (lower.includes('phó') && lower.includes('học tập')) return 'PHT';
+  // Lớp phó học tập (hỗ trợ cả 2 PHT: PHT 1, PHT 2 hoặc Lớp phó học tập (PHT))
+  if (
+    (lower.includes('học') && (lower.includes('phó') || lower.includes('pht'))) ||
+    lower === 'pht' ||
+    lower.startsWith('pht') ||
+    lower.includes('học tập')
+  ) {
+    return 'PHT';
+  }
   // Lớp phó lao động
-  if (lower.includes('phó') && lower.includes('lao động')) return 'PLĐ';
+  if (lower.includes('phó') && (lower.includes('lao động') || lower.includes('kỷ luật'))) return 'PLĐ';
   // Lớp phó văn thể
-  if (lower.includes('phó') && (lower.includes('văn thể') || lower.includes('văn nghệ'))) return 'PVTM';
+  if (lower.includes('phó') && (lower.includes('văn thể') || lower.includes('văn nghệ'))) return 'PVT';
+  if (lower === 'pvt' || lower === 'pvtm') return 'PVT';
   // Lớp phó chung
   if (lower === 'lớp phó' || lower === 'lp') return 'LP';
 
@@ -99,7 +107,7 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     if (short === 'LT' || lower.includes('lớp trưởng')) icon = '👑';
     else if (short === 'PHT' || (lower.includes('phó') && lower.includes('học'))) icon = '📘';
     else if (short === 'PLĐ' || (lower.includes('phó') && lower.includes('lao động'))) icon = '🧹';
-    else if (short === 'PVTM' || (lower.includes('phó') && (lower.includes('văn') || lower.includes('thể')))) icon = '🎨';
+    else if (short === 'PVT' || short === 'PVTM' || (lower.includes('phó') && (lower.includes('văn') || lower.includes('thể')))) icon = '🎨';
     else if (short.startsWith('TT') || lower.includes('tổ trưởng')) icon = '🚩';
     else if (short.startsWith('TP') || lower.includes('tổ phó')) icon = '🌱';
     else if (short === 'CĐ' || lower.includes('cờ đỏ')) icon = '⭐';
@@ -122,9 +130,15 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
     };
   }
   // Lớp phó học tập: Xanh Dương Tri Thức
-  if (short === 'PHT' || (lower.includes('phó') && lower.includes('học'))) {
+  if (
+    short === 'PHT' ||
+    (lower.includes('phó') && lower.includes('học')) ||
+    lower === 'pht' ||
+    lower.startsWith('pht') ||
+    lower.includes('học tập')
+  ) {
     return {
-      label: short,
+      label: short || 'PHT',
       icon: '📘',
       className: 'bg-blue-100 text-blue-950 shadow-[0_0_0_1px_rgba(37,99,235,0.7)] font-black',
     };
@@ -137,8 +151,8 @@ export const getPrintRoleBadge = (role?: string, isMonochrome?: boolean): PrintR
       className: 'bg-teal-100 text-teal-950 shadow-[0_0_0_1px_rgba(13,148,136,0.7)] font-black',
     };
   }
-  // Lớp phó văn thể mỹ: Hồng Nghệ Thuật
-  if (short === 'PVTM' || (lower.includes('phó') && (lower.includes('văn') || lower.includes('thể')))) {
+  // Lớp phó văn thể: Hồng Nghệ Thuật
+  if (short === 'PVT' || short === 'PVTM' || (lower.includes('phó') && (lower.includes('văn') || lower.includes('thể')))) {
     return {
       label: short,
       icon: '🎨',

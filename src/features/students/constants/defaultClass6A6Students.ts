@@ -87,7 +87,7 @@ const RAW_STUDENTS_6A6: RawStudentTuple[] = [
   [44, 'Phan Ngọc Trinh', '2015-05-13', 'Nữ', 'Thành viên', 4],
   [45, 'Nguyễn Ngọc Ánh Tuyết', '2015-09-27', 'Nữ', 'Lớp phó học tập', 3],
   [46, 'Nguyễn Thị Thu Vân', '2014-06-26', 'Nữ', 'Thành viên', 4],
-  [47, 'Châu Minh Thiện', '2015-09-28', 'Nam', 'Thành viên', 4],
+  // Em Châu Minh Thiện (STT 47 cũ) đã chuyển trường, danh sách lớp chính thức là 46 học sinh
 ];
 
 const GROUP_COLORS: Record<number, string> = {
@@ -95,6 +95,22 @@ const GROUP_COLORS: Record<number, string> = {
   2: 'text-green-500',
   3: 'text-yellow-500',
   4: 'text-blueAccent',
+};
+
+const DEFAULT_TALENTS_AND_GOALS: Record<number, { goals: string; talents: string }> = {
+  1: { goals: 'Học sinh xuất sắc, rèn luyện chăm chỉ', talents: 'Bóng đá, Cầu lông' },
+  2: { goals: 'Đạt giải học sinh giỏi cấp trường môn Ngữ văn', talents: 'Vẽ tranh, Đàn organ' },
+  3: { goals: 'Tổ thi đua xuất sắc nhất tháng', talents: 'Bóng bàn, Hát múa' },
+  4: { goals: 'Học sinh xuất sắc, Ban chỉ huy gương mẫu', talents: 'MC, Dẫn chương trình, Hùng biện' },
+  5: { goals: 'Học sinh giỏi toàn diện môn Toán & KHTN', talents: 'Bóng đá, Điền kinh' },
+  7: { goals: 'Tiến bộ vượt bậc môn Tiếng Anh', talents: 'Bơi lội' },
+  8: { goals: 'Học sinh tiên tiến, nề nếp gương mẫu', talents: 'Cờ vua, Tin học' },
+  10: { goals: 'Đỗ vào trường chuyên, học sinh giỏi', talents: 'Vẽ tranh, Thiết kế đồ họa' },
+  11: { goals: 'Tích cực tham gia Hội khỏe Phù Đổng', talents: 'Bóng đá, Cầu lông' },
+  14: { goals: 'Học sinh giỏi, nề nếp gương mẫu', talents: 'Cầu lông' },
+  18: { goals: 'Hoàn thành xuất sắc nhiệm vụ ban cán sự', talents: 'Văn nghệ, MC' },
+  21: { goals: 'Học sinh xuất sắc môn Ngữ văn', talents: 'Thuyết trình, Viết thư pháp' },
+  45: { goals: 'Thủ khoa môn Toán, Đậu trường chuyên', talents: 'Cờ vua, Lập trình Scratch' },
 };
 
 export const DEFAULT_CLASS_6A6_STUDENTS: Student[] = RAW_STUDENTS_6A6.map(
@@ -108,10 +124,12 @@ export const DEFAULT_CLASS_6A6_STUDENTS: Student[] = RAW_STUDENTS_6A6.map(
       gender,
       birthDate,
       classRole,
-      boardingType: 'Bán trú',
+      boardingType: 'Ngoại trú',
       code: `6A6${String(stt).padStart(2, '0')}`,
       points: 15 + (stt % 7) * 2,
       stars: 10 + (stt % 5) * 2,
+      goals: DEFAULT_TALENTS_AND_GOALS[stt]?.goals,
+      talents: DEFAULT_TALENTS_AND_GOALS[stt]?.talents,
       groupName: `Tổ ${groupNum}`,
       groupColorClass: GROUP_COLORS[groupNum] || 'text-blue-500',
       guardianToken: `token_6a6_${sttHex}_${stt}`,

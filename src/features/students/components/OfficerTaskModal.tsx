@@ -3,6 +3,7 @@ import { Modal } from '../../../components/common/Modal';
 import type { Student } from '../../../types/student';
 import { getOfficerTaskGuide } from '../constants/officerTasksGuide';
 import { RoleBadge } from './RoleBadge';
+import { showToast } from '../../../services/feedbackService';
 
 interface OfficerTaskModalProps {
   isOpen: boolean;
@@ -94,7 +95,7 @@ export const OfficerTaskModal: React.FC<OfficerTaskModalProps> = ({ isOpen, onCl
         setCopied(false);
       }, 2000);
     } catch {
-      alert('Đã tạo nội dung lời dặn!');
+      showToast('Đã tạo nội dung lời dặn!', 'success');
     }
   };
 

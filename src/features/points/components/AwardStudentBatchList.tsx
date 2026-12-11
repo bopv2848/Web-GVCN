@@ -8,6 +8,7 @@ export interface AwardStudentBatchListProps {
   onToggleStudent: (studentId: string) => void;
   onSelectAllFiltered: (filteredIds: string[]) => void;
   onClearSelectedStudents: () => void;
+  isTwoColumnMode?: boolean;
 }
 
 export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
@@ -17,9 +18,19 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
   onToggleStudent,
   onSelectAllFiltered,
   onClearSelectedStudents,
+  isTwoColumnMode = false,
 }) => {
   const [studentSearchKeyword, setStudentSearchKeyword] = useState<string>('');
   const [studentGroupFilter, setStudentGroupFilter] = useState<string>('all');
+
+  // Giữ cố định STT chính thức theo danh sách cả lớp (không bị đánh lại khi lọc Tổ hay tìm kiếm)
+  const studentOrderMap = useMemo(() => {
+    const map = new Map<string, number>();
+    students.forEach((student, index) => {
+      map.set(student.id, index + 1);
+    });
+    return map;
+  }, [students]);
 
   // Lọc danh sách học sinh theo từ khóa tìm kiếm và theo Tổ
   const filteredStudents = useMemo(() => {
@@ -42,8 +53,14 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
     onSelectAllFiltered(visibleIds);
   };
 
+  const currentGroupObj = groups.find((g) => g.id === studentGroupFilter);
+  const selectAllLabel =
+    studentGroupFilter === 'all'
+      ? `✓ Chọn tất cả cả Lớp (${filteredStudents.length} em)`
+      : `✓ Chọn tất cả ${currentGroupObj?.name || 'Tổ'} (${filteredStudents.length} em)`;
+
   return (
-    <div className="space-y-3 p-3.5 bg-slate-50/80 rounded-2xl border border-slate-200/90">
+    <div className="space-y-3 p-3.5 bg-slate-50/90 rounded-2xl border border-slate-200/90 shadow-2xs">
       {/* Thanh tìm kiếm & Lọc theo tổ */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="relative flex-1">
@@ -72,10 +89,11 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           <button
             type="button"
+            data-testid="group-filter-all"
             onClick={() => setStudentGroupFilter('all')}
             className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
               studentGroupFilter === 'all'
-                ? 'bg-slate-800 text-white'
+                ? 'bg-slate-800 text-white shadow-2xs'
                 : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
             }`}
           >
@@ -90,10 +108,11 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
               <button
                 key={g.id}
                 type="button"
+                data-testid={`group-filter-${g.id}`}
                 onClick={() => setStudentGroupFilter(g.id)}
                 className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-primary text-white'
+                    ? 'bg-primary text-white shadow-2xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
@@ -110,9 +129,9 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
           <button
             type="button"
             onClick={handleSelectAll}
-            className="text-xs font-bold text-primary hover:underline cursor-pointer"
+            className="text-xs font-bold text-primary hover:underline cursor-pointer flex items-center gap-1"
           >
-            ✓ Chọn tất cả ({filteredStudents.length} em)
+            {selectAllLabel}
           </button>
           {selectedStudentIds.length > 0 && (
             <>
@@ -135,7 +154,7 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
 
       {/* Danh sách các chip học sinh đã chọn */}
       {selectedStudentIds.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 bg-white rounded-xl border border-slate-200">
+        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 bg-white rounded-xl border border-slate-200 shadow-2xs">
           {selectedStudentIds.map((sid) => {
             const std = students.find((s) => s.id === sid);
             if (!std) return null;
@@ -159,8 +178,15 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
         </div>
       )}
 
-      {/* Danh sách học sinh dạng lưới Checkbox */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto p-0.5">
+      {/* Danh sách học sinh dạng lưới Checkbox (tối đa 2 cột để hiển thị rõ đầy đủ họ tên) */}
+      <div
+        data-testid="student-batch-grid"
+        className={`grid grid-cols-1 sm:grid-cols-2 gap-2 overflow-y-auto p-0.5 ${
+          isTwoColumnMode
+            ? 'max-h-[360px] sm:max-h-[420px]'
+            : 'max-h-56'
+        }`}
+      >
         {filteredStudents.length === 0 ? (
           <div className="col-span-full py-6 text-center text-xs font-semibold text-slate-400">
             Không tìm thấy học sinh nào phù hợp
@@ -168,10 +194,12 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
         ) : (
           filteredStudents.map((s) => {
             const isChecked = selectedStudentIds.includes(s.id);
+            const stt = studentOrderMap.get(s.id) ?? 0;
+            const formattedStt = String(stt).padStart(2, '0');
             return (
               <label
                 key={s.id}
-                className={`flex items-center gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
+                className={`flex items-start gap-2 p-2 sm:p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
                   isChecked
                     ? 'bg-primary/5 border-primary shadow-2xs'
                     : 'bg-white border-slate-200 hover:bg-slate-50'
@@ -181,20 +209,36 @@ export const AwardStudentBatchList: React.FC<AwardStudentBatchListProps> = ({
                   type="checkbox"
                   checked={isChecked}
                   onChange={() => onToggleStudent(s.id)}
-                  className="w-4 h-4 rounded text-primary focus:ring-primary cursor-pointer accent-primary shrink-0"
+                  className="w-4 h-4 mt-0.5 rounded text-primary focus:ring-primary cursor-pointer accent-primary shrink-0"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs sm:text-sm font-bold text-slate-850 truncate">
+                  <div className="flex items-start gap-1.5 min-w-0">
+                    <span
+                      data-testid={`student-stt-${s.id}`}
+                      title={`Số thứ tự ${stt}`}
+                      className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-md text-[10px] font-black tabular-nums shrink-0 ${
+                        isChecked
+                          ? 'bg-primary text-white'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      {formattedStt}
+                    </span>
+                    <span
+                      title={s.fullName}
+                      className="text-xs sm:text-[13px] font-bold text-slate-850 leading-snug break-words"
+                    >
                       {s.fullName}
                     </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-1.5 mt-1">
+                    <div className="text-[11px] font-semibold text-slate-500 truncate">
+                      Điểm: <span className="font-bold text-slate-700">{s.points ?? 0}đ</span>
+                      {s.stars ? <span className="text-amber-500 ml-1">⭐ {s.stars}</span> : null}
+                    </div>
                     <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">
                       {s.groupName || 'Tổ ?'}
                     </span>
-                  </div>
-                  <div className="text-[11px] font-semibold text-slate-500">
-                    Điểm: <span className="font-bold text-slate-700">{s.points ?? 0}đ</span>
-                    {s.stars ? <span className="text-amber-500 ml-1">⭐ {s.stars}</span> : null}
                   </div>
                 </div>
               </label>

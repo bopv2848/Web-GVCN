@@ -1,4 +1,4 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- WEB-GVCN 2.0 MASTER SQL MIGRATION (COPY & DÁN VÀO SUPABASE SQL EDITOR)
 -- Bao gồm: Schema 23 Bảng + 45 Chính sách RLS + 3 Storage Buckets
 -- ============================================================================
@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS public.students (
     avatar_url TEXT,
     goals TEXT,
     talents TEXT,
-    boarding_type TEXT DEFAULT 'Bán trú',
+    boarding_type TEXT DEFAULT 'Ngoại trú',
     code TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

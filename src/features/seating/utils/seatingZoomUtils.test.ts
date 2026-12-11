@@ -35,4 +35,20 @@ describe('seatingZoomUtils - computeCompensatedNameSizes', () => {
     expect(res100.isDeepZoom).toBe(false);
     expect(res100.secondLinePx).toBe(15);
   });
+
+  it('tự động căn chỉnh cỡ chữ an toàn theo độ dài ký tự thực tế khi truyền secondLineLength (vừa màn hình ~55%)', () => {
+    // Trường hợp tên dài 11 ký tự ("Trọng Khang", "Hoàng Khang", "Phúc Nguyên") ở mức zoom Vừa màn hình 55%
+    const resFit11 = computeCompensatedNameSizes(55, true, false, false, 11, 4);
+    // Cỡ chữ được khống chế ở mức 12px để vừa khít bề rộng ô bàn học (~88px), không bị nổ lên 33px-36px gây mất chữ
+    expect(resFit11.secondLinePx).toBe(12);
+    expect(resFit11.firstLinePx).toBe(11.5);
+
+    // Trường hợp tên 8 ký tự ("Thế Hoàn", "Huyền Như")
+    const resFit8 = computeCompensatedNameSizes(55, true, false, false, 8, 5);
+    expect(resFit8.secondLinePx).toBe(12.5);
+
+    // Trường hợp tên ngắn (<= 5 ký tự: "Đức Huy", "Bảo An")
+    const resFitShort = computeCompensatedNameSizes(55, true, false, false, 5, 4);
+    expect(resFitShort.secondLinePx).toBe(14.5);
+  });
 });

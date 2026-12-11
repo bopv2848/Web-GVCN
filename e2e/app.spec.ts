@@ -22,22 +22,22 @@ test.describe('Web-GVCN App Smoke Tests', () => {
     // Đảm bảo không còn trạng thái nạp dữ liệu bàn ghế
     await expect(page.locator('text=Đang đồng bộ Sơ đồ')).not.toBeVisible({ timeout: 20000 }).catch(() => {});
 
-    const studentDesks = page.locator('[data-testid="student-desk-card"], [title*="để đổi chỗ"]');
+    const studentDesks = page.locator('[data-testid="student-desk-card"]');
     await expect(studentDesks.first()).toBeVisible({ timeout: 25000 });
 
     // 1. Chạm vào ghế của học sinh A
-    await studentDesks.first().click();
+    await studentDesks.first().click({ force: true });
 
     // 2. Thanh hành động nổi FloatingSwapActionBar xuất hiện
     await expect(page.locator('text=Đang chọn:')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('text=Chạm vào bạn học sinh khác')).toBeVisible({ timeout: 10000 });
 
-    // 3. Chạm vào ghế của học sinh B để hoán đổi vị trí
-    await studentDesks.nth(1).scrollIntoViewIfNeeded();
-    await studentDesks.nth(1).click({ force: true });
+    // 3. Chạm vào bạn học sinh khác hoặc ô ghế trống để hoán đổi / xếp chỗ
+    const targetSlot = page.locator('[data-testid="student-desk-card"]').nth(1).or(page.locator('[data-testid="empty-seat-slot"]').first());
+    await targetSlot.click({ force: true });
 
-    // 4. Kiểm tra toast thông báo đổi chỗ thành công xuất hiện
-    await expect(page.locator('text=Đã đổi chỗ giữa em')).toBeVisible({ timeout: 10000 });
+    // 4. Kiểm tra toast thông báo đổi chỗ / chuyển chỗ thành công xuất hiện
+    await expect(page.locator('text=Đã đổi chỗ').or(page.locator('text=Đã chuyển'))).toBeVisible({ timeout: 10000 });
   });
 
   test('should open award points modal, submit points and reflect in ledger', async ({ page }) => {
@@ -46,14 +46,13 @@ test.describe('Web-GVCN App Smoke Tests', () => {
     // 1. Kiểm tra modal Chấm Điểm Nề Nếp & Thi Đua hiển thị
     await expect(page.getByRole('heading', { name: /Chấm Điểm Nề Nếp & Thi Đua/i })).toBeVisible({ timeout: 15000 });
 
-    // 2. Chờ danh sách học sinh nạp hoàn tất và chọn học sinh theo ID cụ thể
-    const studentSelect = page.locator('form select').first();
-    await expect(studentSelect).toBeVisible({ timeout: 15000 });
-    const studentOptions = studentSelect.locator('option:not([value=""])');
-    await expect(studentOptions.first()).toBeAttached({ timeout: 20000 });
-    const studentId = await studentOptions.first().getAttribute('value');
-    expect(studentId).toBeTruthy();
-    await studentSelect.selectOption(studentId!);
+    // 2. Đảm bảo có ít nhất 1 học sinh được chọn trong danh sách lưới checkbox
+    const studentCheckboxes = page.locator('label:has(input[type="checkbox"])');
+    await expect(studentCheckboxes.first()).toBeVisible({ timeout: 15000 });
+    const isFirstChecked = await studentCheckboxes.first().locator('input[type="checkbox"]').isChecked();
+    if (!isFirstChecked) {
+      await studentCheckboxes.first().click();
+    }
 
     // 3. Nhập lý do khen thưởng / cộng điểm
     const reasonInput = page.locator('input[placeholder*="Giúp đỡ bạn"]').first();
@@ -103,6 +102,32 @@ test.describe('Web-GVCN App Smoke Tests', () => {
     // Modal chỉnh sửa đóng lại và hiển thị thông báo thành công
     await expect(page.getByRole('heading', { name: /Điều Chỉnh Tiêu Chí/i })).not.toBeVisible({ timeout: 10000 });
     await expect(page.locator('text=Đã điều chỉnh tiêu chí')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('should navigate to attendance page, display stats and allow switching tabs', async ({ page }) => {
+    await page.goto('/attendance');
+
+    // 1. Kiểm tra tiêu đề Quản Lý Điểm Danh & Chuyên Cần
+    await expect(page.getByRole('heading', { name: /Quản Lý Điểm Danh/i })).toBeVisible({ timeout: 15000 });
+
+    // 2. Chuyển sang Tab Báo cáo tháng
+    const monthlyTabBtn = page.getByRole('button', { name: /Báo cáo tháng/i });
+    await expect(monthlyTabBtn).toBeVisible({ timeout: 10000 });
+    await monthlyTabBtn.click();
+
+    // 3. Chuyển về Tab Điểm danh ngày
+    const dailyTabBtn = page.getByRole('button', { name: /Điểm danh ngày/i });
+    await expect(dailyTabBtn).toBeVisible({ timeout: 10000 });
+    await dailyTabBtn.click();
+    await expect(page.locator('text=Realtime Live').or(page.locator('text=Sĩ số'))).toBeVisible({ timeout: 15000 });
+  });
+
+  test('should navigate to rewards shop and display star redemption catalog', async ({ page }) => {
+    await page.goto('/rewards');
+
+    // Kiểm tra tiêu đề Shop Đổi quà từ Sao Tích lũy
+    await expect(page.getByRole('heading', { name: /Shop Đổi quà từ Sao Tích lũy/i })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: /Cửa hàng quà tặng đang trống/i })).toBeVisible({ timeout: 10000 });
   });
 });
 

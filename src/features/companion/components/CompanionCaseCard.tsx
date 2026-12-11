@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CompanionCase, CaseStatus } from '../types';
 import { Button } from '../../../components/common/Button';
+import { confirmDialog } from '../../../services/feedbackService';
 
 interface CompanionCaseCardProps {
   companionCase: CompanionCase;
@@ -160,8 +161,11 @@ export const CompanionCaseCard: React.FC<CompanionCaseCardProps> = ({
 
           {/* Xóa */}
           <button
-            onClick={() => {
-              if (window.confirm(`Thầy có chắc chắn muốn lưu trữ/xóa hồ sơ của học sinh ${c.studentName}?`)) {
+            onClick={async () => {
+              const confirmed = await confirmDialog(
+                `Thầy có chắc chắn muốn lưu trữ/xóa hồ sơ của học sinh ${c.studentName}?`
+              );
+              if (confirmed) {
                 onDelete(c.id);
               }
             }}

@@ -35,7 +35,7 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({ role, className = '', onCl
   }
 
   // 2. Lớp phó học tập: Màu xanh dương đặc trưng
-  if (normalized.includes('học tập')) {
+  if (normalized.includes('học tập') || normalized === 'pht') {
     return (
       <span
         data-testid="role-badge-pho-hoc-tap"
@@ -50,9 +50,34 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({ role, className = '', onCl
     );
   }
 
-  // 3. Lớp phó lao động / Lớp phó khác: Màu xanh lam/biển
-  if (normalized.includes('lao động') || (normalized.includes('phó') && !normalized.includes('tổ'))) {
-    const isLaoDong = normalized.includes('lao động');
+  // 3. Lớp phó văn thể: Màu hồng nghệ thuật (tuân thủ quy tắc không dùng màu tím)
+  if (
+    normalized.includes('văn thể') ||
+    normalized.includes('văn nghệ') ||
+    normalized === 'pvt' ||
+    normalized === 'pvtm'
+  ) {
+    return (
+      <span
+        data-testid="role-badge-pho-van-the"
+        onClick={onClick}
+        role={onClick ? 'button' : undefined}
+        className={`inline-flex items-center gap-1 text-[10.5px] font-black uppercase px-2.5 py-0.5 rounded-lg bg-pink-100 text-pink-900 border border-pink-300 shadow-2xs ${interactiveClasses} ${className}`}
+        title={onClick ? 'Bấm để xem cẩm nang nhiệm vụ Phó Văn Thể' : 'Ban cán sự: Lớp phó phụ trách văn thể & phong trào'}
+      >
+        <span className="text-xs">🎨</span>
+        <span>Phó Văn Thể</span>
+      </span>
+    );
+  }
+
+  // 4. Lớp phó lao động / Lớp phó khác: Màu xanh lam/biển
+  if (
+    normalized.includes('lao động') ||
+    normalized === 'plđ' ||
+    (normalized.includes('phó') && !normalized.includes('tổ'))
+  ) {
+    const isLaoDong = normalized.includes('lao động') || normalized === 'plđ';
     return (
       <span
         data-testid="role-badge-lop-pho"
@@ -62,12 +87,32 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({ role, className = '', onCl
         title={onClick ? `Bấm để xem cẩm nang nhiệm vụ ${rawRole}` : `Ban cán sự: ${rawRole}`}
       >
         <span className="text-xs">{isLaoDong ? '🧹' : '🛡️'}</span>
-        <span>{rawRole}</span>
+        <span>{isLaoDong ? 'Phó Lao Động' : rawRole}</span>
       </span>
     );
   }
 
-  // 4. Tổ trưởng: Màu xanh lục đặc trưng
+  // 5. Cờ đỏ: Màu đỏ tươi/rose với icon ngôi sao
+  if (
+    normalized.includes('cờ đỏ') ||
+    normalized.includes('sao đỏ') ||
+    normalized === 'cđ'
+  ) {
+    return (
+      <span
+        data-testid="role-badge-co-do"
+        onClick={onClick}
+        role={onClick ? 'button' : undefined}
+        className={`inline-flex items-center gap-1 text-[10.5px] font-black uppercase px-2.5 py-0.5 rounded-lg bg-rose-100 text-rose-900 border border-rose-300 shadow-2xs ${interactiveClasses} ${className}`}
+        title={onClick ? 'Bấm để xem cẩm nang nhiệm vụ Cờ Đỏ' : 'Ban cán sự: Đội cờ đỏ nề nếp thi đua'}
+      >
+        <span className="text-xs">⭐</span>
+        <span>Cờ Đỏ</span>
+      </span>
+    );
+  }
+
+  // 6. Tổ trưởng: Màu xanh lục đặc trưng
   if (normalized.includes('tổ trưởng') || normalized === 'tt') {
     return (
       <span
@@ -83,7 +128,7 @@ export const RoleBadge: React.FC<RoleBadgeProps> = ({ role, className = '', onCl
     );
   }
 
-  // 5. Tổ phó: Màu xanh ngọc (Teal)
+  // 7. Tổ phó: Màu xanh ngọc (Teal)
   if (normalized.includes('tổ phó') || normalized === 'tp') {
     return (
       <span

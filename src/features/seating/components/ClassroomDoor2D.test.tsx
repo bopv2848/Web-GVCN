@@ -20,7 +20,7 @@ describe('ClassroomDoor2D Component', () => {
     expect(screen.queryByLabelText('Đổi bên Cửa Ra Vào')).not.toBeInTheDocument();
   });
 
-  it('bấm vào mũi tên hoặc nút xoay sẽ đảo chiều hướng mũi tên (Trái ↔ Phải)', () => {
+  it('đã loại bỏ hoàn toàn nút xoay và không xoay khi click vào cửa', () => {
     const onUpdateMock = vi.fn();
     render(
       <ClassroomDoor2D
@@ -33,12 +33,13 @@ describe('ClassroomDoor2D Component', () => {
       />
     );
 
-    const rotateBtn = screen.getByLabelText('Xoay hướng mũi tên');
-    fireEvent.click(rotateBtn);
+    // Nút xoay 🔄 đã bị loại bỏ theo yêu cầu
+    expect(screen.queryByLabelText('Xoay hướng mũi tên')).not.toBeInTheDocument();
 
-    expect(onUpdateMock).toHaveBeenCalledWith({
-      doorAngle: 0, // Đổi sang hướng Phải
-    });
+    // Click tại chỗ vào cửa không gọi hàm đảo chiều
+    const doorEl = screen.getByRole('button', { name: /Cửa ra vào đang ở bên Phải/i });
+    fireEvent.click(doorEl);
+    expect(onUpdateMock).not.toHaveBeenCalled();
   });
 
   it('hỗ trợ điều hướng phím mũi tên chuyển vị trí Cửa Ra Vào giữa Trái và Phải', () => {

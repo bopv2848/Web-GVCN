@@ -1,8 +1,18 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { Student, Group } from '../../../types/student';
 import { studentSchema, type StudentFormData } from '../schemas/studentSchema';
 import { Button } from '../../../components/common/Button';
 import { storageService } from '../../../services/storageService';
+import { confirmDialog, showToast } from '../../../services/feedbackService';
+
+import {
+  CLASS_ROLES,
+  normalizeRoleToOption,
+  isSameOfficerRole,
+  getOfficerRoleQuota,
+} from '../utils/roleUtils';
+
+export { CLASS_ROLES, normalizeRoleToOption };
 
 interface StudentFormModalProps {
   isOpen: boolean;
@@ -10,6 +20,7 @@ interface StudentFormModalProps {
   onSubmit: (data: StudentFormData) => Promise<void>;
   student?: Student | null;
   groups: Group[];
+  allStudents?: Student[];
   classId: string;
 }
 
@@ -19,6 +30,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
   onSubmit,
   student,
   groups,
+  allStudents,
   classId,
 }) => {
   const [fullName, setFullName] = useState('');
@@ -26,7 +38,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
   const [birthDate, setBirthDate] = useState('');
   const [groupId, setGroupId] = useState<string>('');
   const [classRole, setClassRole] = useState('Thành viên');
-  const [boardingType, setBoardingType] = useState<'Bán trú' | 'Ngoại trú' | 'Nội trú'>('Bán trú');
+  const [boardingType, setBoardingType] = useState<'Bán trú' | 'Ngoại trú' | 'Nội trú'>('Ngoại trú');
   const [goals, setGoals] = useState('');
   const [talents, setTalents] = useState('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -36,14 +48,34 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
+  // Danh sách các học sinh khác hiện đang nắm giữ chức vụ tương đương trong lớp
+  const existingHolders = React.useMemo(() => {
+    if (!allStudents || allStudents.length === 0) return [];
+    return allStudents.filter(
+      (s) => (!student || s.id !== student.id) && isSameOfficerRole(s.classRole, classRole)
+    );
+  }, [classRole, allStudents, student]);
+
+  const roleQuota = getOfficerRoleQuota(classRole);
+  // Có xung đột khi số lượng học sinh giữ chức vụ vượt quá quota cho phép
+  const isConflict = existingHolders.length >= roleQuota;
+  const conflictHolder = isConflict ? existingHolders[0] : null;
+
+  // Trường hợp chức vụ cho phép 2 bạn (PHT) và lớp đã có 1 bạn đảm nhiệm
+  const isSecondPhtCandidate =
+    !isConflict &&
+    roleQuota === 2 &&
+    existingHolders.length === 1 &&
+    (!student || !isSameOfficerRole(student.classRole, classRole));
+
   useEffect(() => {
     if (student) {
       setFullName(student.fullName);
       setGender(student.gender);
       setBirthDate(student.birthDate || '');
       setGroupId(student.groupId || '');
-      setClassRole(student.classRole || 'Thành viên');
-      setBoardingType((student.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Bán trú');
+      setClassRole(normalizeRoleToOption(student.classRole));
+      setBoardingType((student.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Ngoại trú');
       setGoals(student.goals || '');
       setTalents(student.talents || '');
       setAvatarUrl(student.avatarUrl || null);
@@ -54,7 +86,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
       setBirthDate('');
       setGroupId(groups[0]?.id || '');
       setClassRole('Thành viên');
-      setBoardingType('Bán trú');
+      setBoardingType('Ngoại trú');
       setGoals('');
       setTalents('');
       setAvatarUrl(null);
@@ -79,7 +111,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
       setAvatarUrl(uploadedUrl);
     } catch (err: unknown) {
       const error = err as { message?: string };
-      alert(error.message || 'Lỗi tải ảnh đại diện lên kho lưu trữ.');
+      showToast(error.message || 'Lỗi tải ảnh đại diện lên kho lưu trữ.', 'error');
     } finally {
       setIsUploading(false);
     }
@@ -112,6 +144,23 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
       });
       setFormErrors(errors);
       return;
+    }
+
+    // Hiển thị cảnh báo xác nhận nếu số lượng chức vụ vượt quá quota cho phép
+    if (isConflict && conflictHolder) {
+      const confirmMsg =
+        roleQuota === 1
+          ? `Học sinh "${conflictHolder.fullName}" hiện đang giữ chức vụ "${conflictHolder.classRole}".\n\nThầy/Cô có muốn chuyển em "${conflictHolder.fullName}" về "Thành viên" để phân công chức vụ này cho em "${fullName}" không?`
+          : `Lớp đã đủ tối đa ${roleQuota} bạn giữ chức vụ "${classRole}" (${existingHolders.map((h) => h.fullName).join(', ')}).\n\nThầy/Cô có muốn chuyển em "${conflictHolder.fullName}" về "Thành viên" để nhường vị trí cho em "${fullName}" không?`;
+      const confirmed = await confirmDialog({
+        title: 'Chuyển giao chức vụ cán sự',
+        message: confirmMsg,
+        confirmLabel: 'Xác nhận chuyển giao',
+        variant: 'default',
+      });
+      if (!confirmed) {
+        return;
+      }
     }
 
     setIsSubmitting(true);
@@ -165,7 +214,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
             </div>
             <div className="flex-1">
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Ảnh đại diện (Private Storage &le; 5MB):
+                Ảnh đại diện (Tự động nén WebP 128x128px):
               </label>
               <input
                 type="file"
@@ -174,7 +223,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
                 disabled={isUploading}
                 className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary file:text-white hover:file:bg-secondary cursor-pointer"
               />
-              {isUploading && <p className="text-[11px] text-amber-600 font-bold mt-1">Đang tải ảnh lên...</p>}
+              {isUploading && <p className="text-[11px] text-amber-600 font-bold mt-1">Đang tối ưu WebP & tải lên...</p>}
             </div>
           </div>
 
@@ -252,15 +301,41 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
               <select
                 value={classRole}
                 onChange={(e) => setClassRole(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-white outline-none"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-white outline-none focus:border-primary"
               >
-                <option value="Thành viên">Thành viên</option>
-                <option value="Lớp trưởng">Lớp trưởng</option>
-                <option value="Lớp phó">Lớp phó</option>
-                <option value="Tổ trưởng">Tổ trưởng</option>
-                <option value="Tổ phó">Tổ phó</option>
-                <option value="Ủy viên BCH">Ủy viên BCH</option>
+                {CLASS_ROLES.map((role) => (
+                  <option key={role} value={role}>
+                    {role}
+                  </option>
+                ))}
+                {!CLASS_ROLES.includes(classRole as (typeof CLASS_ROLES)[number]) && (
+                  <option value={classRole}>{classRole}</option>
+                )}
               </select>
+              {isConflict && conflictHolder && (
+                <p className="mt-1.5 text-[11px] font-semibold text-amber-750 bg-amber-50 p-2 rounded-xl border border-amber-200/80 flex items-start gap-1.5 leading-snug">
+                  <span>⚠️</span>
+                  <span>
+                    {roleQuota === 1 ? (
+                      <>
+                        Em <strong>{conflictHolder.fullName}</strong> đang giữ vai trò này. Khi lưu, hệ thống sẽ tự động chuyển em ấy về làm <em>Thành viên</em>.
+                      </>
+                    ) : (
+                      <>
+                        Lớp đã đủ tối đa {roleQuota} bạn giữ vai trò này ({existingHolders.map((h) => h.fullName).join(', ')}). Khi lưu, em <strong>{conflictHolder.fullName}</strong> sẽ được chuyển về làm <em>Thành viên</em>.
+                      </>
+                    )}
+                  </span>
+                </p>
+              )}
+              {isSecondPhtCandidate && (
+                <p className="mt-1.5 text-[11px] font-semibold text-blue-800 bg-blue-50 p-2 rounded-xl border border-blue-200/80 flex items-start gap-1.5 leading-snug">
+                  <span>📘</span>
+                  <span>
+                    Lớp hiện đã có 1 Lớp phó học tập (<strong>{existingHolders[0].fullName}</strong>). Chức vụ này cho phép tối đa 2 bạn, nên em <strong>{fullName || 'này'}</strong> sẽ cùng giữ vai trò Lớp phó học tập thứ 2.
+                  </span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -270,7 +345,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
               Hình thức lưu trú:
             </label>
             <div className="flex gap-4">
-              {['Bán trú', 'Ngoại trú', 'Nội trú'].map((type) => (
+              {['Ngoại trú', 'Bán trú', 'Nội trú'].map((type) => (
                 <label key={type} className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                   <input
                     type="radio"
@@ -295,9 +370,28 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
               type="text"
               value={goals}
               onChange={(e) => setGoals(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 bg-white outline-none"
-              placeholder="vd: Thi đỗ Đại học Y Hà Nội, IELTS 7.0..."
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 bg-white outline-none focus:border-primary"
+              placeholder="vd: Học sinh giỏi, học sinh xuất sắc, đậu vào trường chuyên, ..."
             />
+            {/* Gợi ý mục tiêu nhanh phù hợp học sinh phổ thông / THCS */}
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
+              {[
+                'Học sinh xuất sắc',
+                'Học sinh giỏi',
+                'Đậu vào trường chuyên',
+                'Giải HSG cấp Huyện',
+              ].map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => setGoals(suggestion)}
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-primary/10 hover:text-primary text-slate-600 transition-colors border border-slate-200/60 cursor-pointer"
+                  title={`Gán nhanh mục tiêu "${suggestion}"`}
+                >
+                  + {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div>

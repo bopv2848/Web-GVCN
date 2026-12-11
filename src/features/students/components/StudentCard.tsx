@@ -8,6 +8,8 @@ interface StudentCardProps {
   onDelete: (student: Student) => void;
   onShowInvite: (student: Student) => void;
   onShowTasks?: (student: Student) => void;
+  isSelected?: boolean;
+  onToggleSelect?: (studentId: string) => void;
 }
 
 export const StudentCard: React.FC<StudentCardProps> = ({
@@ -16,11 +18,32 @@ export const StudentCard: React.FC<StudentCardProps> = ({
   onDelete,
   onShowInvite,
   onShowTasks,
+  isSelected = false,
+  onToggleSelect,
 }) => {
   const isFemale = student.gender === 'Nữ';
+  const isGoalAccomplished = Boolean(
+    student.goals &&
+      student.goals.trim().length > 0 &&
+      (student.points >= 20 || student.stars >= 10)
+  );
+  const isProgressHero = Boolean(
+    student.points >= 22 || student.stars >= 12
+  );
+  const isMovementHero = Boolean(
+    student.talents &&
+      student.talents.trim().length > 0 &&
+      student.points >= 18
+  );
 
   return (
-    <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group relative overflow-hidden">
+    <div
+      className={`bg-white rounded-3xl p-5 border shadow-xs hover:shadow-md transition-all flex flex-col justify-between group relative overflow-hidden ${
+        isSelected
+          ? 'border-primary ring-2 ring-primary/30 bg-primary/2'
+          : 'border-slate-200/80'
+      }`}
+    >
       {/* Top Banner Accent */}
       <div
         className={`absolute top-0 left-0 right-0 h-1.5 ${
@@ -38,7 +61,16 @@ export const StudentCard: React.FC<StudentCardProps> = ({
       <div>
         <div className="flex items-start justify-between gap-3 mb-3">
           {/* Avatar & Basic Info */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            {onToggleSelect && (
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={() => onToggleSelect(student.id)}
+                className="w-4 h-4 rounded border-slate-300 text-primary accent-primary cursor-pointer shrink-0"
+                title={`Chọn em ${student.fullName}`}
+              />
+            )}
             <div className="relative">
               {student.avatarUrl ? (
                 <img
@@ -96,8 +128,35 @@ export const StudentCard: React.FC<StudentCardProps> = ({
             onClick={onShowTasks ? () => onShowTasks(student) : undefined}
           />
           <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-slate-50 text-slate-600 border border-slate-200/50">
-            {student.boardingType || 'Bán trú'}
+            {student.boardingType || 'Ngoại trú'}
           </span>
+          {isGoalAccomplished && (
+            <span
+              className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-gradient-to-r from-amber-100 to-yellow-100 text-amber-900 border border-amber-300 flex items-center gap-1 shadow-2xs"
+              title="Đã xuất sắc hoàn thành mục tiêu năm học!"
+            >
+              <span>🏆</span>
+              <span>Đạt mục tiêu</span>
+            </span>
+          )}
+          {isProgressHero && (
+            <span
+              className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-gradient-to-r from-emerald-100 to-teal-100 text-emerald-900 border border-emerald-300 flex items-center gap-1 shadow-2xs"
+              title="Dũng sĩ tiến bộ vượt bậc trong rèn luyện!"
+            >
+              <span>🚀</span>
+              <span>Tiến bộ</span>
+            </span>
+          )}
+          {isMovementHero && (
+            <span
+              className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-gradient-to-r from-rose-100 to-orange-100 text-rose-900 border border-rose-300 flex items-center gap-1 shadow-2xs"
+              title="Chiến binh cống hiến phong trào văn thể mỹ!"
+            >
+              <span>🎨</span>
+              <span>Phong trào</span>
+            </span>
+          )}
           {student.guardianStatus === 'active' ? (
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
               <span>✓</span>
@@ -118,9 +177,16 @@ export const StudentCard: React.FC<StudentCardProps> = ({
         {(student.goals || student.talents) && (
           <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 text-[11px] text-slate-600 space-y-1 mb-4">
             {student.goals && (
-              <p className="truncate">
-                🎯 <strong>Mục tiêu:</strong> {student.goals}
-              </p>
+              <div className="flex items-center justify-between gap-1">
+                <p className="truncate flex-1">
+                  🎯 <strong>Mục tiêu:</strong> {student.goals}
+                </p>
+                {isGoalAccomplished && (
+                  <span className="shrink-0 text-[9px] font-black text-amber-800 bg-amber-200/70 px-1.5 py-0.2 rounded border border-amber-300">
+                    ✓ Hoàn thành
+                  </span>
+                )}
+              </div>
             )}
             {student.talents && (
               <p className="truncate">

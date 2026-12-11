@@ -70,13 +70,16 @@ button, select, input, a {
     font-family: 'Times New Roman', Times, Georgia, serif !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
-    height: 200mm !important;
-    max-height: 200mm !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+    height: 198mm !important;
+    max-height: 198mm !important;
     box-sizing: border-box !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: space-between !important;
     margin: 0 auto !important;
-    padding: 9mm 6mm 4mm 6mm !important; /* Lề trên thụt xuống 0.5cm (9mm), 2 bên 6mm, đáy 4mm */
+    padding: 8mm 6mm 3mm 6mm !important; /* Lề trên 8mm, 2 bên 6mm, đáy 3mm */
+    overflow: hidden !important;
   }
 }

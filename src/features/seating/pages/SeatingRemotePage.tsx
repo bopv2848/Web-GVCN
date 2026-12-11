@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { seatingRemoteService, type RemoteWinnerPayload } from '../services/seatingRemoteService';
@@ -30,17 +30,36 @@ export const SeatingRemotePage: React.FC = () => {
 
   const channelRef = useRef<RealtimeChannel | null>(null);
 
-  const showFeedback = (msg: string) => {
+  const feedbackTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showFeedback = useCallback((msg: string) => {
+    if (feedbackTimeoutRef.current) {
+      clearTimeout(feedbackTimeoutRef.current);
+    }
     setFeedbackMessage(msg);
-    setTimeout(() => setFeedbackMessage(null), 2500);
-  };
+    feedbackTimeoutRef.current = setTimeout(() => {
+      setFeedbackMessage(null);
+      feedbackTimeoutRef.current = null;
+    }, 2500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimeoutRef.current) {
+        clearTimeout(feedbackTimeoutRef.current);
+      }
+    };
+  }, []);
+
+  const isHapticEnabledRef = useRef(isHapticEnabled);
+  isHapticEnabledRef.current = isHapticEnabled;
 
   // Kích hoạt rung xúc giác (Haptic Vibration)
-  const triggerVibe = (pattern: number | number[] = 50) => {
-    if (isHapticEnabled) {
+  const triggerVibe = useCallback((pattern: number | number[] = 50) => {
+    if (isHapticEnabledRef.current) {
       seatingRemoteService.triggerHaptic(pattern);
     }
-  };
+  }, []);
 
   // Khởi tạo kênh kết nối Realtime
   useEffect(() => {
@@ -78,7 +97,7 @@ export const SeatingRemotePage: React.FC = () => {
       channel.unsubscribe();
       channelRef.current = null;
     };
-  }, [classId, sessionId, pin, isPinEntered]);
+  }, [classId, sessionId, pin, isPinEntered, showFeedback, triggerVibe]);
 
   // Các thao tác gửi lệnh
   const handleTriggerSpin = (mode: 'single' | 'pair' | 'group4' | 'battle') => {

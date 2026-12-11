@@ -3,6 +3,7 @@ import type { Student } from '../../../types/student';
 import { excelParser, type ParsedExcelResult } from '../utils/excelParser';
 import { studentService, type ImportResult } from '../services/studentService';
 import { Button } from '../../../components/common/Button';
+import { showToast } from '../../../services/feedbackService';
 
 interface ImportExportModalProps {
   isOpen: boolean;
@@ -41,7 +42,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
       await excelParser.exportToExcel(students, className);
     } catch (err) {
       console.error('Lỗi xuất Excel:', err);
-      alert('Không thể xuất file Excel. Vui lòng thử lại sau!');
+      showToast('Không thể xuất file Excel. Vui lòng thử lại sau!', 'error');
     } finally {
       setIsExporting(false);
     }
@@ -53,7 +54,7 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
       await excelParser.downloadTemplate(className);
     } catch (err) {
       console.error('Lỗi tải tệp mẫu:', err);
-      alert('Không thể tải tệp mẫu. Vui lòng thử lại!');
+      showToast('Không thể tải tệp mẫu. Vui lòng thử lại!', 'error');
     } finally {
       setIsDownloadingTemplate(false);
     }

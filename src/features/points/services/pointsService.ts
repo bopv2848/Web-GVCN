@@ -1,7 +1,9 @@
 import { supabase } from '../../../services/supabaseClient';
-import type { PointCategory, PointTransaction } from '../../../types/points';
+import type { CategoryGroup, PointCategory, PointTransaction } from '../../../types/points';
 import { sandboxService } from '../../sandbox/services/sandboxService';
 import { MOCK_POINT_CATEGORIES } from '../../sandbox/constants/mockClassData';
+import { getAcademicWeekInfo, getMondayForWeek } from '../../../utils/academicWeekUtils';
+import { offlineSyncService } from '../../../services/offlineSyncService';
 
 export interface GroupPointsSummary {
   id: string;
@@ -10,6 +12,11 @@ export interface GroupPointsSummary {
   totalPoints: number;
   totalStars: number;
   rank: number;
+}
+
+export interface GroupPointsSummaryFilter {
+  period?: 'week' | 'all';
+  weekNumber?: number;
 }
 
 export interface CreateTransactionParams {
@@ -23,12 +30,13 @@ export interface CreateTransactionParams {
   stars: number;
   reason: string;
   note?: string;
+  occurredAt?: string;
 }
 
 export interface CreateCategoryParams {
   classId: string;
   type: 'add' | 'subtract';
-  categoryGroup: 'Học tập' | 'Nề nếp' | 'Phong trào' | 'Đột xuất';
+  categoryGroup: CategoryGroup;
   title: string;
   defaultPoints: number;
   defaultStars?: number;
@@ -36,7 +44,7 @@ export interface CreateCategoryParams {
 
 export interface UpdateCategoryParams {
   title?: string;
-  categoryGroup?: 'Học tập' | 'Nề nếp' | 'Phong trào' | 'Đột xuất';
+  categoryGroup?: CategoryGroup;
   defaultPoints?: number;
   defaultStars?: number;
 }
@@ -62,7 +70,7 @@ const saveLocalTransaction = (classId: string, tx: PointTransaction) => {
 
 export const pointsService = {
   /**
-   * Lấy danh sách tiêu chí điểm thi đua chuẩn (kèm khử trùng lặp)
+   * Lấy danh sách tiêu chí điểm thi đua chuẩn (kèm khử trùng lặp & bổ sung nhóm còn thiếu)
    */
   async getCategories(classId: string): Promise<PointCategory[]> {
     if (sandboxService.isSandboxActive()) {
@@ -81,19 +89,34 @@ export const pointsService = {
 
     const seen = new Set<string>();
     const uniqueList: PointCategory[] = [];
+    const presentGroups = new Set<string>();
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     data.forEach((c: any) => {
+      const normalizedGroup: CategoryGroup =
+        c.category_group === 'Đột xuất' ? 'Điểm thưởng' : (c.category_group as CategoryGroup);
       const key = `${c.type}-${c.title?.trim().toLowerCase()}`;
       if (!seen.has(key)) {
         seen.add(key);
+        presentGroups.add(normalizedGroup);
         uniqueList.push({
           id: c.id,
           type: c.type as 'add' | 'subtract',
-          categoryGroup: c.category_group,
+          categoryGroup: normalizedGroup,
           title: c.title,
           defaultPoints: c.default_points,
           defaultStars: c.default_stars,
         });
+      }
+    });
+
+    // Bổ sung tất cả các tiêu chí chuẩn mực còn thiếu từ danh mục 5 nhóm
+    // để đảm bảo lớp học luôn có đầy đủ 100% các tiêu chí thi đua chuẩn mực của cả 5 nhóm nội dung
+    MOCK_POINT_CATEGORIES.forEach((item) => {
+      const key = `${item.type}-${item.title.trim().toLowerCase()}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueList.push(item);
       }
     });
 
@@ -133,7 +156,7 @@ export const pointsService = {
     return {
       id: data.id,
       type: data.type as 'add' | 'subtract',
-      categoryGroup: data.category_group,
+      categoryGroup: (data.category_group === 'Đột xuất' ? 'Điểm thưởng' : data.category_group) as CategoryGroup,
       title: data.title,
       defaultPoints: data.default_points,
       defaultStars: data.default_stars,
@@ -168,7 +191,7 @@ export const pointsService = {
     return {
       id: data.id,
       type: data.type as 'add' | 'subtract',
-      categoryGroup: data.category_group,
+      categoryGroup: (data.category_group === 'Đột xuất' ? 'Điểm thưởng' : data.category_group) as CategoryGroup,
       title: data.title,
       defaultPoints: data.default_points,
       defaultStars: data.default_stars,
@@ -257,13 +280,28 @@ export const pointsService = {
   },
 
   /**
-   * Tính tổng điểm và xếp hạng thi đua cho 4 Tổ trong lớp
+   * Tính tổng điểm và xếp hạng thi đua cho 4 Tổ trong lớp (hỗ trợ lọc theo Tuần hoặc Cả học kỳ)
    */
-  async getGroupPointsSummary(classId: string): Promise<GroupPointsSummary[]> {
+  async getGroupPointsSummary(
+    classId: string,
+    filter?: GroupPointsSummaryFilter
+  ): Promise<GroupPointsSummary[]> {
+    const targetWeek =
+      filter?.period === 'week'
+        ? filter.weekNumber || getAcademicWeekInfo(new Date()).weekNumber
+        : null;
+
     if (sandboxService.isSandboxActive()) {
       const groups = sandboxService.getGroups();
       const students = sandboxService.getStudents();
-      const txs = sandboxService.getTransactions();
+      let txs = sandboxService.getTransactions();
+
+      if (targetWeek !== null) {
+        txs = txs.filter((tx) => {
+          const w = getAcademicWeekInfo(new Date(tx.occurredAt)).weekNumber;
+          return w === targetWeek;
+        });
+      }
 
       const studentToGroupMap = new Map<string, string>();
       students.forEach((s) => {
@@ -328,12 +366,30 @@ export const pointsService = {
     });
 
     // 3. Lấy tất cả giao dịch điểm (kết hợp cả local transactions)
-    const { data: txs } = await supabase
+    let txQuery = supabase
       .from('point_transactions')
-      .select('student_id, points, stars')
+      .select('student_id, points, stars, occurred_at')
       .eq('class_id', classId);
 
-    const localTxs = getLocalTransactions(classId);
+    if (targetWeek !== null) {
+      const monday = getMondayForWeek(targetWeek);
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      sunday.setHours(23, 59, 59, 999);
+      txQuery = txQuery
+        .gte('occurred_at', monday.toISOString())
+        .lte('occurred_at', sunday.toISOString());
+    }
+
+    const { data: txs } = await txQuery;
+
+    let localTxs = getLocalTransactions(classId);
+    if (targetWeek !== null) {
+      localTxs = localTxs.filter((t) => {
+        const w = getAcademicWeekInfo(new Date(t.occurredAt)).weekNumber;
+        return w === targetWeek;
+      });
+    }
 
     // 4. Khởi tạo bảng tổng hợp 4 tổ
     const summaries: GroupPointsSummary[] = groups.map((g) => ({
@@ -349,7 +405,10 @@ export const pointsService = {
     summaries.forEach((s) => groupSummaryMap.set(s.id, s));
 
     // 5. Cộng dồn điểm và sao
-    const allTxs = [...(txs || []), ...localTxs.map((t) => ({ student_id: t.studentId, points: t.points, stars: t.stars }))];
+    const allTxs = [
+      ...(txs || []).map((t) => ({ student_id: t.student_id, points: t.points, stars: t.stars })),
+      ...localTxs.map((t) => ({ student_id: t.studentId, points: t.points, stars: t.stars })),
+    ];
     allTxs.forEach((tx) => {
       const gId = studentToGroupMap.get(tx.student_id);
       if (gId && groupSummaryMap.has(gId)) {
@@ -405,7 +464,7 @@ export const pointsService = {
           stars: params.stars || 0,
           reason: params.reason,
           note: params.note,
-          occurredAt: new Date().toISOString(),
+          occurredAt: params.occurredAt || new Date().toISOString(),
           createdBy: 'Thầy Phan Văn Bộ (GVCN)',
         };
         sandboxService.addTransaction(tx);
@@ -462,6 +521,8 @@ export const pointsService = {
       throw new Error('Không tìm thấy học sinh nào để áp dụng điểm');
     }
 
+    const occurredAt = params.occurredAt || new Date().toISOString();
+
     const rowsToInsert = targetStudentIds.map((sid) => ({
       class_id: params.classId,
       student_id: sid,
@@ -470,6 +531,7 @@ export const pointsService = {
       stars: params.stars,
       reason: params.reason,
       note: params.note || null,
+      occurred_at: occurredAt,
       ...(userId ? { created_by: userId } : {}),
     }));
 
@@ -486,7 +548,20 @@ export const pointsService = {
       console.warn('Lỗi ghi nhận điểm lên Supabase, chuyển sang lưu cục bộ:', err);
     }
 
-    // Dự phòng lưu cục bộ khi chưa đăng nhập hoặc offline
+    // Dự phòng lưu cục bộ khi chưa đăng nhập hoặc offline, đồng thời đưa vào hàng đợi Background Sync
+    offlineSyncService.enqueuePointTransactions(
+      rowsToInsert.map((r) => ({
+        classId: r.class_id,
+        studentId: r.student_id,
+        categoryId: r.category_id,
+        points: r.points,
+        stars: r.stars,
+        reason: r.reason,
+        note: r.note,
+        occurredAt: r.occurred_at,
+      }))
+    );
+
     const fallbackResults = rowsToInsert.map((r, idx) => {
       const tx: PointTransaction = {
         id: `local-tx-${Date.now()}-${idx}`,
@@ -495,7 +570,7 @@ export const pointsService = {
         stars: r.stars,
         reason: r.reason,
         note: r.note || undefined,
-        occurredAt: new Date().toISOString(),
+        occurredAt: occurredAt,
         createdBy: userId || 'Thầy Phan Văn Bộ (GVCN)',
       };
       saveLocalTransaction(params.classId, tx);

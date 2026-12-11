@@ -185,3 +185,125 @@ export function getSchoolWeekDays(mondayDate: Date, todayDate: Date = new Date()
     };
   });
 }
+
+/**
+ * Lấy ngày Thứ Hai của một tuần học bất kỳ (ví dụ: tuần 4 -> 28/09/2026)
+ */
+export function getMondayForWeek(
+  weekNumber: number,
+  customConfig?: AcademicWeekCustomConfig
+): Date {
+  const config = customConfig || (typeof window !== 'undefined' ? getStoredAcademicWeekConfig() : {});
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const startYear = month >= 7 ? year : year - 1;
+
+  let startMonday: Date;
+  if (config.startDate && /^\d{4}-\d{2}-\d{2}$/.test(config.startDate)) {
+    const parts = config.startDate.split('-').map(Number);
+    startMonday = new Date(parts[0], parts[1] - 1, parts[2]);
+    startMonday.setHours(0, 0, 0, 0);
+  } else {
+    const sept5 = new Date(startYear, 8, 5);
+    const daySept5 = sept5.getDay();
+    const daysUntilMonday = daySept5 === 1 ? 0 : (8 - daySept5) % 7;
+    startMonday = new Date(
+      startYear,
+      8,
+      5 + (daysUntilMonday === 0 && daySept5 !== 1 ? 7 : daysUntilMonday)
+    );
+    startMonday.setHours(0, 0, 0, 0);
+  }
+
+  const offset = Number(config.weekOffset) || 0;
+  const rawWeek = weekNumber - offset;
+  const targetMonday = new Date(startMonday);
+  targetMonday.setDate(startMonday.getDate() + (rawWeek - 1) * 7);
+  return targetMonday;
+}
+
+/**
+ * Tính ngày Date chuẩn xác cho Thứ (từ Thứ 2 đến Thứ 6) trong Tuần học được chọn,
+ * giữ nguyên giờ, phút, giây thực tế
+ */
+export function getDateForWeekAndDay(
+  weekNumber: number,
+  dayNumber: number, // 2 (Thứ 2) -> 6 (Thứ 6)
+  referenceTime: Date = new Date(),
+  customConfig?: AcademicWeekCustomConfig
+): Date {
+  const monday = getMondayForWeek(weekNumber, customConfig);
+  const targetDate = new Date(monday);
+  const offsetDays = Math.max(0, Math.min(6, dayNumber - 2));
+  targetDate.setDate(monday.getDate() + offsetDays);
+  targetDate.setHours(
+    referenceTime.getHours(),
+    referenceTime.getMinutes(),
+    referenceTime.getSeconds(),
+    referenceTime.getMilliseconds()
+  );
+  return targetDate;
+}
+
+export interface FormattedAcademicTime {
+  dayName: string; // 'Thứ 2', 'Thứ 3', ..., 'Thứ 6'
+  fullDayName: string; // 'Thứ Hai', 'Thứ Ba', ...
+  weekNumber: number; // 4
+  weekLabel: string; // 'Tuần 4'
+  dateStr: string; // '02/10/2026'
+  timeStr: string; // '12:20'
+  badgeLabel: string; // 'Thứ 6 • Tuần 4'
+  fullDisplay: string; // 'Thứ Sáu, 02/10/2026 (Tuần 4) lúc 12:20'
+}
+
+/**
+ * Định dạng thời gian giao dịch điểm sang Thứ và Tuần học chuẩn Việt Nam
+ */
+export function formatTransactionAcademicTime(
+  occurredAt: string | Date,
+  customConfig?: AcademicWeekCustomConfig
+): FormattedAcademicTime {
+  const d = typeof occurredAt === 'string' ? new Date(occurredAt) : occurredAt;
+  const dayIndex = isNaN(d.getTime()) ? new Date().getDay() : d.getDay();
+  const safeDate = isNaN(d.getTime()) ? new Date() : d;
+
+  const shortDayNames = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+  const fullDayNames = [
+    'Chủ Nhật',
+    'Thứ Hai',
+    'Thứ Ba',
+    'Thứ Tư',
+    'Thứ Năm',
+    'Thứ Sáu',
+    'Thứ Bảy',
+  ];
+
+  const dayName = shortDayNames[dayIndex] || 'Thứ 2';
+  const fullDayName = fullDayNames[dayIndex] || 'Thứ Hai';
+
+  const weekInfo = getAcademicWeekInfo(safeDate, customConfig);
+  const weekNumber = weekInfo.weekNumber;
+  const weekLabel = `Tuần ${weekNumber}`;
+
+  const dd = String(safeDate.getDate()).padStart(2, '0');
+  const mm = String(safeDate.getMonth() + 1).padStart(2, '0');
+  const yyyy = safeDate.getFullYear();
+  const dateStr = `${dd}/${mm}/${yyyy}`;
+
+  const hh = String(safeDate.getHours()).padStart(2, '0');
+  const min = String(safeDate.getMinutes()).padStart(2, '0');
+  const timeStr = `${hh}:${min}`;
+
+  return {
+    dayName,
+    fullDayName,
+    weekNumber,
+    weekLabel,
+    dateStr,
+    timeStr,
+    badgeLabel: `${dayName} • ${weekLabel}`,
+    fullDisplay: `${fullDayName}, ${dateStr} (${weekLabel}) lúc ${timeStr}`,
+  };
+}
+

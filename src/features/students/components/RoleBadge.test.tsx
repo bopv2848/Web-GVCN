@@ -39,6 +39,24 @@ describe('RoleBadge Component Tests', () => {
     expect(badge.className).toContain('text-teal-900');
   });
 
+  it('hiển thị huy hiệu Phó văn thể màu hồng với icon nghệ thuật 🎨', () => {
+    render(<RoleBadge role="Lớp phó văn thể (PVT)" />);
+    const badge = screen.getByTestId('role-badge-pho-van-the');
+    expect(badge).toBeInTheDocument();
+    expect(badge).toHaveTextContent('Phó Văn Thể');
+    expect(badge.className).toContain('bg-pink-100');
+    expect(badge.className).toContain('text-pink-900');
+  });
+
+  it('hiển thị huy hiệu Cờ đỏ màu đỏ tươi với icon ngôi sao ⭐', () => {
+    render(<RoleBadge role="Cờ đỏ (CĐ)" />);
+    const badge = screen.getByTestId('role-badge-co-do');
+    expect(badge).toBeInTheDocument();
+    expect(badge).toHaveTextContent('Cờ Đỏ');
+    expect(badge.className).toContain('bg-rose-100');
+    expect(badge.className).toContain('text-rose-900');
+  });
+
   it('hiển thị huy hiệu trung tính cho Thành viên bình thường', () => {
     render(<RoleBadge role="Thành viên" />);
     const badge = screen.getByTestId('role-badge-thanh-vien');

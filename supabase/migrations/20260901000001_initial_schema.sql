@@ -1,4 +1,4 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- MIGRATION 01: CƠ SỞ DỮ LIỆU CHUẨN WEB-GVCN (POSTGRESQL + SUPABASE)
 -- Phiên bản: 2.0 (Hỗ trợ Multi-tenant: Trường, Lớp, Niên khóa, Điểm danh, Điểm thi đua)
 -- ============================================================================
@@ -134,7 +134,7 @@ CREATE TABLE IF NOT EXISTS public.students (
     avatar_url TEXT,
     goals TEXT,
     talents TEXT,
-    boarding_type TEXT DEFAULT 'Bán trú',
+    boarding_type TEXT DEFAULT 'Ngoại trú',
     code TEXT, -- Mã tra cứu (chỉ dùng nội bộ / legacy mapping)
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

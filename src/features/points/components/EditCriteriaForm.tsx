@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
-import type { PointCategory } from '../../../types/points';
+import type { CategoryGroup, PointCategory } from '../../../types/points';
 import { pointsService } from '../services/pointsService';
 
 export interface EditCriteriaFormProps {
@@ -11,6 +11,14 @@ export interface EditCriteriaFormProps {
   onCategoryUpdated: (updatedCategory: PointCategory) => void;
 }
 
+const CATEGORY_GROUPS_CONFIG: Array<{ group: CategoryGroup; label: string; icon: string }> = [
+  { group: 'Học tập', label: 'Học tập', icon: '📚' },
+  { group: 'Nề nếp', label: 'Nề nếp', icon: '🏫' },
+  { group: 'Vệ sinh', label: 'Vệ sinh', icon: '🧹' },
+  { group: 'Phong trào', label: 'Phong trào', icon: '🚩' },
+  { group: 'Điểm thưởng', label: 'Điểm thưởng', icon: '🎁' },
+];
+
 export const EditCriteriaForm: React.FC<EditCriteriaFormProps> = ({
   isOpen,
   onClose,
@@ -18,7 +26,7 @@ export const EditCriteriaForm: React.FC<EditCriteriaFormProps> = ({
   onCategoryUpdated,
 }) => {
   const [title, setTitle] = useState<string>('');
-  const [categoryGroup, setCategoryGroup] = useState<'Học tập' | 'Nề nếp' | 'Phong trào' | 'Đột xuất'>('Nề nếp');
+  const [categoryGroup, setCategoryGroup] = useState<CategoryGroup>('Nề nếp');
   const [points, setPoints] = useState<number>(5);
   const [stars, setStars] = useState<number>(5);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -28,7 +36,9 @@ export const EditCriteriaForm: React.FC<EditCriteriaFormProps> = ({
   useEffect(() => {
     if (isOpen && category) {
       setTitle(category.title);
-      setCategoryGroup(category.categoryGroup);
+      const normalizedGroup: CategoryGroup =
+        category.categoryGroup === 'Đột xuất' ? 'Điểm thưởng' : category.categoryGroup;
+      setCategoryGroup(normalizedGroup);
       setPoints(Math.abs(category.defaultPoints) || 1);
       setStars(Math.abs(category.defaultStars) || 0);
       setErrorMessage('');
@@ -134,23 +144,24 @@ export const EditCriteriaForm: React.FC<EditCriteriaFormProps> = ({
         {/* 2. Nhóm tiêu chí */}
         <div>
           <label className="block text-xs sm:text-sm font-bold text-slate-700 mb-1">
-            Nhóm lĩnh vực:
+            Nhóm nội dung:
           </label>
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-            {(['Học tập', 'Nề nếp', 'Phong trào', 'Đột xuất'] as const).map((grp) => (
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 sm:gap-2">
+            {CATEGORY_GROUPS_CONFIG.map((item) => (
               <button
-                key={grp}
+                key={item.group}
                 type="button"
-                onClick={() => setCategoryGroup(grp)}
-                className={`py-2 px-1 text-center rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                  categoryGroup === grp
+                onClick={() => setCategoryGroup(item.group)}
+                className={`py-2 px-1 text-center rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  categoryGroup === item.group
                     ? isAdd
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                       : 'bg-rose-600 text-white border-rose-600 shadow-xs'
                     : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                {grp}
+                <span>{item.icon}</span>
+                <span>{item.label}</span>
               </button>
             ))}
           </div>

@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { allNavItems } from './navItems';
 import { cn } from '../../utils/cn';
 import { getUserInitial } from '../../utils/userUtils';
+import { PwaInstallButton } from '../common/PwaInstallButton';
 
 interface MobileDrawerProps {
   isOpen: boolean;
@@ -135,6 +136,11 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
             );
           })}
         </nav>
+
+        {/* Nút Cài đặt PWA cho điện thoại */}
+        <div className="p-3 border-t border-indigo-900/50">
+          <PwaInstallButton variant="sidebar" />
+        </div>
 
         {/* User Info on Mobile */}
         <div className="p-4 border-t border-indigo-900/50 bg-indigo-950/40 flex items-center gap-3">

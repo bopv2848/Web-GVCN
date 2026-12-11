@@ -1,17 +1,44 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import { getUserInitial } from '../../utils/userUtils';
 import type { UserRole } from '../../types/auth';
 import { SandboxBadgeButton } from '../../features/sandbox';
+import { offlineSyncService } from '../../services/offlineSyncService';
 
 interface HeaderProps {
   onOpenMobileDrawer: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({ onOpenMobileDrawer }) => {
-  const { user, currentClass, logout } = useAuth();
+  const { user, currentClass, logout, isOffline } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(() => offlineSyncService.getPendingCounts().total);
+  const [syncSuccessMsg, setSyncSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleQueueChange = (e: Event) => {
+      const custom = e as CustomEvent<{ total: number }>;
+      setPendingSyncCount(custom.detail?.total || 0);
+    };
+
+    const handleSyncComplete = (e: Event) => {
+      const custom = e as CustomEvent<{ total: number }>;
+      const total = custom.detail?.total || 0;
+      if (total > 0) {
+        setSyncSuccessMsg(`✓ Đã đồng bộ ngầm ${total} bản ghi!`);
+        setTimeout(() => setSyncSuccessMsg(null), 4000);
+      }
+    };
+
+    window.addEventListener('gvcn:offline-queue-changed', handleQueueChange);
+    window.addEventListener('gvcn:offline-sync-completed', handleSyncComplete);
+
+    return () => {
+      window.removeEventListener('gvcn:offline-queue-changed', handleQueueChange);
+      window.removeEventListener('gvcn:offline-sync-completed', handleSyncComplete);
+    };
+  }, []);
 
   const roleLabels: Record<UserRole, { label: string; badgeClass: string }> = {
     gvcn: { label: 'GVCN', badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
@@ -43,14 +70,16 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileDrawer }) => {
 
         {/* Logo Trường THCS Tân Hải */}
         <div className="flex-shrink-0">
-          <img
-            src={currentClass?.logoUrl || '/logo-truong-thcs-Tan-Hai.jpg'}
-            alt="Logo Trường THCS Tân Hải"
-            className="w-10 h-10 md:w-12 md:h-12 rounded-2xl object-contain bg-white border border-slate-200/90 p-0.5 shadow-xs transition-transform hover:scale-105"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = '/logo-truong-thcs-Tan-Hai.jpg';
-            }}
-          />
+          <div className="w-12 h-12 md:w-14 md:h-14 rounded-full overflow-hidden bg-white border-2 border-slate-200/90 shadow-xs flex items-center justify-center transition-transform hover:scale-105">
+            <img
+              src={currentClass?.logoUrl || '/logo-truong-thcs-Tan-Hai.webp'}
+              alt="Logo Trường THCS Tân Hải"
+              className="w-full h-full object-cover"
+              onError={(e) => {
+                (e.target as HTMLImageElement).src = '/logo-truong-thcs-Tan-Hai.webp';
+              }}
+            />
+          </div>
         </div>
 
         <div>
@@ -75,7 +104,33 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMobileDrawer }) => {
       </div>
 
       {/* Right: User Profile & Logout */}
-      <div className="flex items-center gap-2 md:gap-4 relative">
+      <div className="flex items-center gap-2 md:gap-3 relative">
+        {/* Chỉ báo trạng thái Ngoại tuyến / Chờ đồng bộ ngầm */}
+        {isOffline && (
+          <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-50 text-amber-800 border border-amber-300">
+            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span>Ngoại tuyến (Offline)</span>
+          </span>
+        )}
+
+        {pendingSyncCount > 0 && (
+          <button
+            type="button"
+            onClick={() => offlineSyncService.syncAllPendingData()}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black bg-sky-50 text-sky-700 border border-sky-300 hover:bg-sky-100 transition-all cursor-pointer shadow-2xs"
+            title="Bấm để kích hoạt đồng bộ ngay lên Supabase"
+          >
+            <span className="animate-spin text-xs">🔄</span>
+            <span>Chờ đồng bộ ({pendingSyncCount})</span>
+          </button>
+        )}
+
+        {syncSuccessMsg && (
+          <span className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-300 animate-fade-in shadow-2xs">
+            <span>{syncSuccessMsg}</span>
+          </span>
+        )}
+
         {/* Nút huy hiệu Chế độ Thử nghiệm Sandbox */}
         <SandboxBadgeButton />
 

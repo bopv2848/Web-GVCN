@@ -207,12 +207,20 @@ import {
   getStudentPrintFontSize,
   splitStudentName,
 } from '../utils/seatingPrintNameUtils';
+import { formatPhoneNumber, type PhoneDisplayFormat } from '../utils/seatingPhoneUtils';
+import {
+  resolveAisleTitle,
+  type AisleHeaderFormat,
+  type AisleNumberingMode,
+} from '../utils/seatingAisleUtils';
 
 export interface SeatingPrintCustomHeader {
   schoolName?: string;
   className?: string;
   title?: string;
   teacherName?: string;
+  phoneNumber?: string;
+  phoneFormat?: PhoneDisplayFormat;
   academicYear?: string;
   appliedDate?: string;
   modeNote?: string;
@@ -227,7 +235,12 @@ export interface SeatingPrintCustomHeader {
   doorPosition?: 'left' | 'right';
   doorAngle?: number;
   showRoleBadges?: boolean;
+  roleBadgePosition?: 'below_name' | 'top_right';
+  showOfficerRoster?: boolean;
   reverseDeskNumbering?: boolean;
+  aisleHeaderFormat?: AisleHeaderFormat;
+  aisleNumberingMode?: AisleNumberingMode;
+  customAisleNumbers?: Record<number, number | string>;
 }
 
 interface SeatingPrintLayoutProps {
@@ -250,9 +263,9 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
   schoolName,
   className,
   logoUrl,
-  isRotationEnabled,
-  activeWeekMode,
-  schoolWeekInfo,
+  isRotationEnabled: _isRotationEnabled,
+  activeWeekMode: _activeWeekMode,
+  schoolWeekInfo: _schoolWeekInfo,
   totalRows,
   aisles,
   assignmentGrid,
@@ -268,6 +281,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
   const isPointingLeft = doorAngle >= 135 && doorAngle < 315;
   const showDoorArrow = customHeader?.showDoorArrow !== false;
   const showRoleBadges = customHeader?.showRoleBadges !== false;
+  const roleBadgePosition = customHeader?.roleBadgePosition || 'below_name';
   const reverseDeskNumbering = customHeader?.reverseDeskNumbering !== false;
   const isMonochrome = customHeader?.colorMode === 'monochrome';
 
@@ -276,12 +290,18 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
   const displayClass = rawClass.toUpperCase().startsWith('LỚP') ? rawClass.toUpperCase() : `LỚP ${rawClass.toUpperCase()}`;
   const displayTitle = customHeader?.title?.trim() || 'SƠ ĐỒ CHỖ NGỒI HỌC SINH';
   const displayTeacher = customHeader?.teacherName?.trim() || 'Thầy Phan Văn Bộ';
-  const displayAcademicYear = customHeader?.academicYear?.trim() || '2026 - 2027';
-  const displayModeNote = customHeader?.modeNote?.trim() || (isRotationEnabled
-    ? `Chế độ: Áp dụng ${
-        activeWeekMode === 'even' ? 'Tuần Chẵn (Tổ 3-4-1-2)' : 'Tuần Lẻ (Tổ 4-3-2-1)'
-      } • Tuần ${schoolWeekInfo.weekNumber}`
-    : 'Chế độ: Chỗ ngồi cố định');
+  const rawPhone = customHeader?.phoneNumber?.trim();
+  const phoneFormat = customHeader?.phoneFormat || 'dots';
+  const formattedPhone = rawPhone ? formatPhoneNumber(rawPhone, phoneFormat) : '';
+  const displayPhone = formattedPhone
+    ? (formattedPhone.toLowerCase().startsWith('sđt') || formattedPhone.toLowerCase().startsWith('đt')
+        ? formattedPhone
+        : `SĐT: ${formattedPhone}`)
+    : '';
+  const rawAcademicYear = customHeader?.academicYear?.trim() || '2026 - 2027';
+  const displayAcademicYear = rawAcademicYear.toLowerCase().startsWith('năm học')
+    ? rawAcademicYear
+    : `Năm học: ${rawAcademicYear}`;
   const displayAppliedDate = customHeader?.appliedDate?.trim() || new Date().toLocaleDateString('vi-VN');
   const baseFontSize = customHeader?.fontSize || 14;
   const nameCase = customHeader?.nameCase || 'default';
@@ -317,7 +337,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
       style={{ fontFamily: "'Times New Roman', Times, Georgia, serif" }}
       className={`hidden print:flex flex-col justify-between w-full max-w-none m-0 ${
         isMonochrome ? 'bg-white text-black' : 'bg-white text-slate-900'
-      } print-sheet font-serif select-none h-[200mm] max-h-[200mm] box-border`}
+      } print-sheet font-serif select-none h-[198mm] max-h-[198mm] box-border overflow-hidden`}
     >
       {/* 1. Header bản in: Thông tin Trường, Lớp, Sơ đồ phòng học, Năm học, Giáo viên */}
       <div className={`flex items-center justify-between pb-1.5 border-b-2 mb-1.5 shrink-0 ${
@@ -360,18 +380,18 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
           </div>
         </div>
 
-        {/* Khối bên phải: Tiêu đề sơ đồ, GVCN, Năm học */}
+        {/* Khối bên phải: Tiêu đề sơ đồ, GVCN, SĐT, Năm học */}
         <div className="text-right">
           <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
             {displayTitle}
           </h2>
           <p className="text-[11px] font-bold text-slate-700 leading-tight mt-0.5">
-            GVCN: {displayTeacher} • Năm học: {displayAcademicYear}
+            GVCN: {displayTeacher}{displayPhone ? ` • ${displayPhone}` : ''}
           </p>
-          <p className={`text-[9.5px] leading-tight ${
-            isMonochrome ? 'text-slate-800 font-bold' : 'text-slate-500 font-semibold'
+          <p className={`text-[10px] leading-tight mt-0.5 ${
+            isMonochrome ? 'text-slate-800 font-bold' : 'text-slate-600 font-bold'
           }`}>
-            {displayModeNote}
+            {displayAcademicYear}
           </p>
         </div>
       </div>
@@ -383,7 +403,7 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
           gridTemplateColumns: `repeat(${aisles.length}, minmax(0, 1fr))`,
         }}
       >
-        {aisles.map((aisle) => {
+        {aisles.map((aisle, aisleIdx) => {
           const theme = getAisleTheme(aisle.name, aisle.subTitle, isMonochrome);
 
           return (
@@ -404,9 +424,15 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                     fontWeight="900"
                     fill={theme.svgTextColor}
                   >
-                    <tspan>DÃY {aisle.name}</tspan>{' '}
-                    <tspan fontSize="9.5" fontWeight="700" fill={theme.svgSubTextColor}>
-                      ({aisle.subTitle.replace(/^\(|\)$/g, '')})
+                    <tspan>
+                      {resolveAisleTitle(aisle.name, {
+                        aisleIndex: aisleIdx,
+                        totalAisles: aisles.length,
+                        format: customHeader?.aisleHeaderFormat,
+                        numberingMode: customHeader?.aisleNumberingMode,
+                        doorPosition: customHeader?.doorPosition || elementsConfig?.doorPosition || 'right',
+                        customAisleNumbers: customHeader?.customAisleNumbers,
+                      })}
                     </tspan>
                   </text>
                 </svg>
@@ -505,13 +531,14 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                         >
                           {leftStudent ? (
                             <div className="w-full h-full flex flex-col items-center justify-center min-h-0 relative">
-                              {/* Huy hiệu chức vụ ở góc trên bên phải (không icon, gọn gàng, sắc nét) */}
-                              {leftBadge && (
+                              {/* Huy hiệu chức vụ ở góc trên bên phải nếu chọn vị trí top_right */}
+                              {leftBadge && roleBadgePosition === 'top_right' && (
                                 <div data-role-badge="true" className="absolute top-0.5 right-0.5 z-10 leading-none select-none">
                                   <span
-                                    className={`px-1 py-[0.5px] rounded text-[7.5px] leading-[9px] font-black inline-block shadow-2xs ${leftBadge.className}`}
+                                    className={`px-1.5 py-[1px] rounded text-[8px] leading-[10px] font-black inline-block shadow-2xs ${leftBadge.className}`}
                                     style={{ fontFamily: "Arial, sans-serif" }}
                                   >
+                                    {leftBadge.icon && <span className="mr-0.5 leading-none">{leftBadge.icon}</span>}
                                     <span className="inline-block leading-none">{leftBadge.label}</span>
                                   </span>
                                 </div>
@@ -558,6 +585,19 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                                   </div>
                                 )}
                               </div>
+
+                              {/* Huy hiệu chức vụ ở dưới tên học sinh, nằm chính giữa, không bao giờ che tên (Khuyến nghị mặc định) */}
+                              {leftBadge && roleBadgePosition !== 'top_right' && (
+                                <div data-role-badge="true" className="mt-0.5 leading-none select-none flex items-center justify-center">
+                                  <span
+                                    className={`px-1.5 py-[1px] rounded text-[8px] leading-[10px] font-black inline-block shadow-2xs ${leftBadge.className}`}
+                                    style={{ fontFamily: "Arial, sans-serif" }}
+                                  >
+                                    {leftBadge.icon && <span className="mr-0.5 leading-none">{leftBadge.icon}</span>}
+                                    <span className="inline-block leading-none">{leftBadge.label}</span>
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <span
@@ -585,13 +625,14 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                         >
                           {rightStudent ? (
                             <div className="w-full h-full flex flex-col items-center justify-center min-h-0 relative">
-                              {/* Huy hiệu chức vụ ở góc trên bên phải (không icon, gọn gàng, sắc nét) */}
-                              {rightBadge && (
+                              {/* Huy hiệu chức vụ ở góc trên bên phải nếu chọn vị trí top_right */}
+                              {rightBadge && roleBadgePosition === 'top_right' && (
                                 <div data-role-badge="true" className="absolute top-0.5 right-0.5 z-10 leading-none select-none">
                                   <span
-                                    className={`px-1 py-[0.5px] rounded text-[7.5px] leading-[9px] font-black inline-block shadow-2xs ${rightBadge.className}`}
+                                    className={`px-1.5 py-[1px] rounded text-[8px] leading-[10px] font-black inline-block shadow-2xs ${rightBadge.className}`}
                                     style={{ fontFamily: "Arial, sans-serif" }}
                                   >
+                                    {rightBadge.icon && <span className="mr-0.5 leading-none">{rightBadge.icon}</span>}
                                     <span className="inline-block leading-none">{rightBadge.label}</span>
                                   </span>
                                 </div>
@@ -638,6 +679,19 @@ export const SeatingPrintLayout: React.FC<SeatingPrintLayoutProps> = ({
                                   </div>
                                 )}
                               </div>
+
+                              {/* Huy hiệu chức vụ ở dưới tên học sinh, nằm chính giữa, không bao giờ che tên (Khuyến nghị mặc định) */}
+                              {rightBadge && roleBadgePosition !== 'top_right' && (
+                                <div data-role-badge="true" className="mt-0.5 leading-none select-none flex items-center justify-center">
+                                  <span
+                                    className={`px-1.5 py-[1px] rounded text-[8px] leading-[10px] font-black inline-block shadow-2xs ${rightBadge.className}`}
+                                    style={{ fontFamily: "Arial, sans-serif" }}
+                                  >
+                                    {rightBadge.icon && <span className="mr-0.5 leading-none">{rightBadge.icon}</span>}
+                                    <span className="inline-block leading-none">{rightBadge.label}</span>
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <span

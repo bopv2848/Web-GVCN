@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSandbox } from '../hooks/useSandbox';
+import { confirmDialog } from '../../../services/feedbackService';
 
 export const SandboxBanner: React.FC = () => {
   const {
@@ -59,7 +60,10 @@ export const SandboxBanner: React.FC = () => {
         <div className="flex items-center gap-2 ml-auto">
           <button
             onClick={async () => {
-              if (window.confirm('Thầy có muốn làm mới lại danh sách học sinh và điểm mẫu của Lớp Thử Nghiệm trên Supabase không?')) {
+              const confirmed = await confirmDialog(
+                'Thầy có muốn làm mới lại danh sách học sinh và điểm mẫu của Lớp Thử Nghiệm trên Supabase không?'
+              );
+              if (confirmed) {
                 await resetCloudTest();
               }
             }}
@@ -101,8 +105,11 @@ export const SandboxBanner: React.FC = () => {
 
       <div className="flex items-center gap-2 ml-auto">
         <button
-          onClick={() => {
-            if (window.confirm('Thầy có muốn nạp lại 40 học sinh và 50+ điểm thi đua mẫu trên máy tính không?')) {
+          onClick={async () => {
+            const confirmed = await confirmDialog(
+              'Thầy có muốn nạp lại 40 học sinh và 50+ điểm thi đua mẫu trên máy tính không?'
+            );
+            if (confirmed) {
               resetSandbox();
             }
           }}

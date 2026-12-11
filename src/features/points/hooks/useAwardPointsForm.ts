@@ -2,6 +2,13 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import type { PointCategory } from '../../../types/points';
 import type { Student, Group } from '../../../types/student';
 import { pointsService } from '../services/pointsService';
+import { confirmDialog } from '../../../services/feedbackService';
+import {
+  getAcademicWeekInfo,
+  getMondayForWeek,
+  getDateForWeekAndDay,
+  getSchoolWeekDays,
+} from '../../../utils/academicWeekUtils';
 
 export interface UseAwardPointsFormProps {
   classId: string;
@@ -26,9 +33,11 @@ export const useAwardPointsForm = ({
   onCategoryAdded,
   onCategoryUpdated,
 }: UseAwardPointsFormProps) => {
-  const [targetType, setTargetType] = useState<'student' | 'students' | 'group' | 'class'>('student');
+  const [targetType, setTargetType] = useState<'student' | 'students' | 'group' | 'class'>('students');
   const [selectedStudentId, setSelectedStudentId] = useState<string>(students[0]?.id || '');
-  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>(() =>
+    students.length > 0 ? [students[0].id] : []
+  );
   const [selectedGroupId, setSelectedGroupId] = useState<string>(groups[0]?.id || '');
 
   useEffect(() => {
@@ -42,6 +51,45 @@ export const useAwardPointsForm = ({
       setSelectedGroupId(groups[0].id);
     }
   }, [groups, selectedGroupId]);
+
+  // Quản lý Tuần và Thứ theo thời gian thực tế & hỗ trợ chấm bù
+  const currentAcademicWeek = useMemo(() => getAcademicWeekInfo(new Date()), []);
+  const initialDayNumber = useMemo(() => {
+    const rawDay = new Date().getDay(); // 0: CN, 1: T2, ..., 5: T6, 6: T7
+    if (rawDay >= 1 && rawDay <= 5) {
+      return rawDay + 1; // 1 -> 2 (Thứ 2), ..., 5 -> 6 (Thứ 6)
+    }
+    return 6; // Cuối tuần -> mặc định Thứ 6
+  }, []);
+
+  const [selectedWeek, setSelectedWeek] = useState<number>(currentAcademicWeek.weekNumber);
+  const [selectedDay, setSelectedDay] = useState<number>(initialDayNumber);
+
+  const handleResetToToday = useCallback(() => {
+    const now = new Date();
+    const nowInfo = getAcademicWeekInfo(now);
+    setSelectedWeek(nowInfo.weekNumber);
+    const rawDay = now.getDay();
+    const defDay = rawDay >= 1 && rawDay <= 5 ? rawDay + 1 : 6;
+    setSelectedDay(defDay);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      handleResetToToday();
+    }
+  }, [isOpen, handleResetToToday]);
+
+  // Danh sách 5 ngày học trong tuần (Thứ 2 đến Thứ 6) theo Tuần đang chọn
+  const schoolWeekDays = useMemo(() => {
+    const monday = getMondayForWeek(selectedWeek);
+    return getSchoolWeekDays(monday, new Date());
+  }, [selectedWeek]);
+
+  // Ngày Date được tính toán cụ thể từ Tuần + Thứ đã chọn (giữ nguyên giờ thực tế)
+  const computedOccurredDate = useMemo(() => {
+    return getDateForWeekAndDay(selectedWeek, selectedDay, new Date());
+  }, [selectedWeek, selectedDay]);
 
   // Quản lý danh mục tiêu chí nội bộ (hỗ trợ bổ sung tiêu chí mới tại chỗ)
   const [localCategories, setLocalCategories] = useState<PointCategory[]>(categories);
@@ -220,7 +268,10 @@ export const useAwardPointsForm = ({
   const handleDeleteCategory = useCallback(
     async (e: React.MouseEvent, cat: PointCategory) => {
       e.stopPropagation();
-      if (!window.confirm(`Thầy/Cô có chắc chắn muốn xóa tiêu chí "${cat.title}" khỏi danh mục không?`)) {
+      const confirmed = await confirmDialog(
+        `Thầy/Cô có chắc chắn muốn xóa tiêu chí "${cat.title}" khỏi danh mục không?`
+      );
+      if (!confirmed) {
         return;
       }
 
@@ -329,7 +380,6 @@ export const useAwardPointsForm = ({
       setErrorMessage('');
       setSelectedAddCategoryIds([]);
       setSelectedSubCategoryIds([]);
-      setSelectedStudentIds([]);
       setIsCustomAdd(false);
       setIsCustomSub(false);
       setPointType('add');
@@ -339,6 +389,9 @@ export const useAwardPointsForm = ({
       setNote('');
       if (students.length > 0) {
         setSelectedStudentId(students[0].id);
+        setSelectedStudentIds([students[0].id]);
+      } else {
+        setSelectedStudentIds([]);
       }
       if (groups.length > 0) {
         setSelectedGroupId(groups[0].id);
@@ -364,14 +417,31 @@ export const useAwardPointsForm = ({
     const effectiveStudentId = selectedStudentId || students[0]?.id;
     const effectiveGroupId = selectedGroupId || groups[0]?.id;
 
-    if (targetType === 'student' && !effectiveStudentId) {
-      setErrorMessage('Vui lòng đợi danh sách học sinh tải xong hoặc chọn học sinh.');
-      return;
+    // Xác định danh sách học sinh cần chấm
+    const effectiveStudentIds =
+      selectedStudentIds.length > 0
+        ? selectedStudentIds
+        : targetType === 'student' && effectiveStudentId
+        ? [effectiveStudentId]
+        : [];
+
+    if (targetType === 'group') {
+      if (!effectiveGroupId) {
+        setErrorMessage('Vui lòng chọn Tổ.');
+        return;
+      }
+    } else if (targetType === 'class') {
+      if (students.length === 0) {
+        setErrorMessage('Không tìm thấy học sinh trong lớp.');
+        return;
+      }
+    } else {
+      if (effectiveStudentIds.length === 0) {
+        setErrorMessage('Vui lòng chọn ít nhất 1 học sinh trong danh sách.');
+        return;
+      }
     }
-    if (targetType === 'students' && selectedStudentIds.length === 0) {
-      setErrorMessage('Vui lòng chọn ít nhất 1 học sinh trong danh sách.');
-      return;
-    }
+
     if (!reason.trim()) {
       setErrorMessage('Vui lòng nhập hoặc chọn lý do chấm điểm.');
       return;
@@ -381,8 +451,20 @@ export const useAwardPointsForm = ({
     setErrorMessage('');
 
     try {
+      const occurredAt = computedOccurredDate.toISOString();
       const selectedAddCats = localCategories.filter((c) => selectedAddCategoryIds.includes(c.id));
       const selectedSubCats = localCategories.filter((c) => selectedSubCategoryIds.includes(c.id));
+
+      const finalTargetType =
+        targetType === 'group'
+          ? 'group'
+          : targetType === 'class'
+          ? 'class'
+          : effectiveStudentIds.length === 1
+          ? 'student'
+          : 'students';
+      const finalStudentId = finalTargetType === 'student' ? effectiveStudentIds[0] : undefined;
+      const finalStudentIds = finalTargetType === 'students' ? effectiveStudentIds : undefined;
 
       if (selectedAddCats.length > 0 && selectedSubCats.length > 0) {
         const addPts = selectedAddCats.reduce((sum, c) => sum + Math.abs(c.defaultPoints), 0);
@@ -392,27 +474,29 @@ export const useAwardPointsForm = ({
         await Promise.all([
           pointsService.createTransaction({
             classId,
-            targetType,
-            studentId: targetType === 'student' ? effectiveStudentId : undefined,
-            studentIds: targetType === 'students' ? selectedStudentIds : undefined,
-            groupId: targetType === 'group' ? effectiveGroupId : undefined,
+            targetType: finalTargetType,
+            studentId: finalStudentId,
+            studentIds: finalStudentIds,
+            groupId: finalTargetType === 'group' ? effectiveGroupId : undefined,
             categoryId: selectedAddCats[0].id,
             points: addPts,
             stars: addStrs,
             reason: selectedAddCats.map((c) => c.title).join('; '),
             note: note.trim() || undefined,
+            occurredAt,
           }),
           pointsService.createTransaction({
             classId,
-            targetType,
-            studentId: targetType === 'student' ? effectiveStudentId : undefined,
-            studentIds: targetType === 'students' ? selectedStudentIds : undefined,
-            groupId: targetType === 'group' ? effectiveGroupId : undefined,
+            targetType: finalTargetType,
+            studentId: finalStudentId,
+            studentIds: finalStudentIds,
+            groupId: finalTargetType === 'group' ? effectiveGroupId : undefined,
             categoryId: selectedSubCats[0].id,
             points: -subPts,
             stars: 0,
             reason: selectedSubCats.map((c) => c.title).join('; '),
             note: note.trim() || undefined,
+            occurredAt,
           }),
         ]);
       } else {
@@ -423,15 +507,16 @@ export const useAwardPointsForm = ({
 
         await pointsService.createTransaction({
           classId,
-          targetType,
-          studentId: targetType === 'student' ? effectiveStudentId : undefined,
-          studentIds: targetType === 'students' ? selectedStudentIds : undefined,
-          groupId: targetType === 'group' ? effectiveGroupId : undefined,
+          targetType: finalTargetType,
+          studentId: finalStudentId,
+          studentIds: finalStudentIds,
+          groupId: finalTargetType === 'group' ? effectiveGroupId : undefined,
           categoryId: primaryCatId,
           points: finalPoints,
           stars: finalStars,
           reason: reason.trim(),
           note: note.trim() || undefined,
+          occurredAt,
         });
       }
 
@@ -485,5 +570,14 @@ export const useAwardPointsForm = ({
     handleClearCategories,
     handleSwitchPointType,
     handleSubmit,
+    // Quản lý Tuần & Thứ theo thời gian thực tế và chấm bù
+    selectedWeek,
+    setSelectedWeek,
+    selectedDay,
+    setSelectedDay,
+    handleResetToToday,
+    schoolWeekDays,
+    computedOccurredDate,
+    currentAcademicWeek,
   };
 };

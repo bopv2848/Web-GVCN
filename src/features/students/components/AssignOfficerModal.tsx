@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { getUserInitial } from '../../../utils/userUtils';
+import { confirmDialog } from '../../../services/feedbackService';
 import type { Student } from '../../../types/student';
 
 interface AssignOfficerModalProps {
@@ -11,7 +12,7 @@ interface AssignOfficerModalProps {
   roleIcon: string;
   currentStudent?: Student | null;
   allStudents: Student[];
-  onAssign: (studentId: string | null) => Promise<void> | void;
+  onAssign: (studentId: string | null, replaceStudentId?: string | null) => Promise<void> | void;
 }
 
 export const AssignOfficerModal: React.FC<AssignOfficerModalProps> = ({
@@ -48,9 +49,23 @@ export const AssignOfficerModal: React.FC<AssignOfficerModalProps> = ({
   }, [allStudents, searchQuery, selectedGroup]);
 
   const handleSelectStudent = async (studentId: string) => {
+    if (currentStudent && currentStudent.id !== studentId) {
+      const selectedStudent = allStudents.find((s) => s.id === studentId);
+      const confirmMsg = `Vị trí "${roleTitle}" hiện do em "${currentStudent.fullName}" đảm nhiệm.\n\nThầy/Cô có muốn chuyển em "${currentStudent.fullName}" về "Thành viên" để phân công cho em "${selectedStudent?.fullName || 'học sinh mới'}" không?`;
+      const confirmed = await confirmDialog({
+        title: 'Chuyển giao chức vụ cán sự',
+        message: confirmMsg,
+        confirmLabel: 'Xác nhận chuyển giao',
+        variant: 'default',
+      });
+      if (!confirmed) {
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
-      await onAssign(studentId);
+      await onAssign(studentId, currentStudent?.id || null);
       onClose();
     } catch (e) {
       console.error('Lỗi phân công cán sự:', e);
@@ -62,7 +77,7 @@ export const AssignOfficerModal: React.FC<AssignOfficerModalProps> = ({
   const handleRemoveAssignment = async () => {
     setIsSubmitting(true);
     try {
-      await onAssign(null);
+      await onAssign(null, currentStudent?.id || null);
       onClose();
     } catch (e) {
       console.error('Lỗi gỡ phân công cán sự:', e);

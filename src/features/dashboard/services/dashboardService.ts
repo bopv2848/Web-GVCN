@@ -85,7 +85,7 @@ export const dashboardService = {
         id: s.id,
         fullName: s.fullName,
         gender: s.gender,
-        boardingType: s.boardingType || 'Bán trú',
+        boardingType: s.boardingType || 'Ngoại trú',
         groupId: s.groupId,
         guardianActive: s.guardianStatus === 'active',
       }));

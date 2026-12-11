@@ -1,33 +1,58 @@
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useAuth } from '../../../hooks/useAuth';
 import { useSeatingManagement } from '../hooks/useSeatingManagement';
 import { SeatingToolbar } from '../components/SeatingToolbar';
 import { SeatingLegend } from '../components/SeatingLegend';
 import { SeatingGrid } from '../components/SeatingGrid';
 import { FloatingSwapActionBar } from '../components/FloatingSwapActionBar';
-import { StudentMedicalModal } from '../components/StudentMedicalModal';
-import { ClusterDetailModal } from '../components/ClusterDetailModal';
-import { MedicalReportModal } from '../../attendance/components/MedicalReportModal';
-import { SchoolYearStartModal } from '../components/SchoolYearStartModal';
 import { WaitingBenchDrawer } from '../components/WaitingBenchDrawer';
-import { SeatingPresetsModal } from '../components/SeatingPresetsModal';
-import { RoomLayoutConfigModal } from '../components/RoomLayoutConfigModal';
 import { PresentationHud } from '../components/PresentationHud';
 import { ClassroomTimerWidget } from '../components/ClassroomTimerWidget';
-import { RandomStudentModal, type WinnerStudentInfo } from '../components/RandomStudentModal';
-import { TeamBattleModal } from '../components/TeamBattleModal';
 import type { BattleMatch } from '../types/battleTypes';
 import { PresentationSidePanel, type SpinHistoryItem } from '../components/PresentationSidePanel';
-import { CalledStudentsDrawer } from '../components/CalledStudentsDrawer';
+import type { WinnerStudentInfo } from '../components/RandomStudentModal';
 import { pointsService } from '../../points/services/pointsService';
 import { playTickSound, playWinnerFanfare, playPointsChime } from '../../../utils/soundNotification';
+import { confirmDialog, showToast } from '../../../services/feedbackService';
 import { useClassroomElementsConfig } from '../hooks/useClassroomElementsConfig';
 import { useSeatingPrintConfig } from '../hooks/useSeatingPrintConfig';
-import { SeatingPrintModal } from '../components/SeatingPrintModal';
-import { pdfExportService } from '../../reports/services/pdfExportService';
 import { seatingRemoteService, type RemoteSessionInfo } from '../services/seatingRemoteService';
-import { RemotePairingModal } from '../components/RemotePairingModal';
 import type { RealtimeChannel } from '@supabase/supabase-js';
+
+// Tối ưu Code-Splitting: Tải động các Modal phụ trợ khi thực sự kích hoạt
+const StudentMedicalModal = lazy(() =>
+  import('../components/StudentMedicalModal').then((m) => ({ default: m.StudentMedicalModal }))
+);
+const ClusterDetailModal = lazy(() =>
+  import('../components/ClusterDetailModal').then((m) => ({ default: m.ClusterDetailModal }))
+);
+const MedicalReportModal = lazy(() =>
+  import('../../attendance/components/MedicalReportModal').then((m) => ({ default: m.MedicalReportModal }))
+);
+const SchoolYearStartModal = lazy(() =>
+  import('../components/SchoolYearStartModal').then((m) => ({ default: m.SchoolYearStartModal }))
+);
+const SeatingPresetsModal = lazy(() =>
+  import('../components/SeatingPresetsModal').then((m) => ({ default: m.SeatingPresetsModal }))
+);
+const RoomLayoutConfigModal = lazy(() =>
+  import('../components/RoomLayoutConfigModal').then((m) => ({ default: m.RoomLayoutConfigModal }))
+);
+const RandomStudentModal = lazy(() =>
+  import('../components/RandomStudentModal').then((m) => ({ default: m.RandomStudentModal }))
+);
+const TeamBattleModal = lazy(() =>
+  import('../components/TeamBattleModal').then((m) => ({ default: m.TeamBattleModal }))
+);
+const SeatingPrintModal = lazy(() =>
+  import('../components/SeatingPrintModal').then((m) => ({ default: m.SeatingPrintModal }))
+);
+const RemotePairingModal = lazy(() =>
+  import('../components/RemotePairingModal').then((m) => ({ default: m.RemotePairingModal }))
+);
+const CalledStudentsDrawer = lazy(() =>
+  import('../components/CalledStudentsDrawer').then((m) => ({ default: m.CalledStudentsDrawer }))
+);
 
 export const SeatingPage: React.FC = () => {
   const { currentClass, user } = useAuth();
@@ -57,12 +82,17 @@ export const SeatingPage: React.FC = () => {
     timestamp: number;
   } | null>(null);
 
-  // Chế độ hiển thị: Mặc định là Phòng học 3D sống động
+  // Chế độ hiển thị: Mặc định là Phòng học 3D trên Desktop/TV, nhưng trên Mobile (< 768px) mặc định mở 2D siêu nhẹ
   const [viewMode, setViewMode] = useState<'2d' | '3d'>(() => {
     try {
-      return (localStorage.getItem('gvcn_seating_view_mode') as '2d' | '3d') || '3d';
-    } catch {
+      const saved = localStorage.getItem('gvcn_seating_view_mode') as '2d' | '3d';
+      if (saved === '2d' || saved === '3d') return saved;
+      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+        return '2d';
+      }
       return '3d';
+    } catch {
+      return '2d';
     }
   });
 
@@ -198,7 +228,13 @@ export const SeatingPage: React.FC = () => {
     setIsLayoutConfigModalOpen,
     handleUpdateLayoutDimensions,
     setToastMessage,
-  } = useSeatingManagement(classId);
+    assignmentGrid2D,
+  } = useSeatingManagement(classId, viewMode);
+
+  // Tự động xóa ghế đang chọn dở dang khi chuyển đổi giữa sơ đồ 2D và 3D
+  useEffect(() => {
+    setSelectedSourceSeat(null);
+  }, [viewMode, setSelectedSourceSeat]);
 
   // Xử lý Bật/Tắt chế độ Chữ Siêu To kèm thông báo nhanh cho giáo viên
   const handleToggleLargeText = () => {
@@ -221,6 +257,33 @@ export const SeatingPage: React.FC = () => {
     });
   };
 
+  // Vị trí hiển thị của Hàng Ghế Chờ: 'right' (Cột bên phải cạnh sơ đồ) hoặc 'bottom' (Hàng ngang dưới chân)
+  const [benchPosition, setBenchPosition] = useState<'right' | 'bottom'>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const saved = localStorage.getItem('gvcn_seating_bench_position');
+        if (saved === 'bottom' || saved === 'right') return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'right'; // Mặc định là Cột bên phải
+  });
+
+  const handleToggleBenchPosition = useCallback(() => {
+    setBenchPosition((prev) => {
+      const next = prev === 'right' ? 'bottom' : 'right';
+      try {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('gvcn_seating_bench_position', next);
+        }
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
   const totalStudentsCount = allClassStudents.length;
   const femaleStudentsCount = useMemo(
     () => allClassStudents.filter((s) => s.gender === 'Nữ').length,
@@ -239,6 +302,8 @@ export const SeatingPage: React.FC = () => {
       handleZoomChange(70);
     }
   };
+  const handleFitScreenRef = useRef(handleFitScreen);
+  handleFitScreenRef.current = handleFitScreen;
 
   // Thẻ tham chiếu container để kích hoạt Fullscreen API thực sự
   const containerRef = useRef<HTMLDivElement>(null);
@@ -324,7 +389,7 @@ export const SeatingPage: React.FC = () => {
       if (isNowFullscreen) {
         // Tự động thu phóng tối ưu lần đầu nếu màn hình này chưa có mức zoom lưu trước đó
         setTimeout(() => {
-          handleFitScreen();
+          handleFitScreenRef.current();
         }, 150);
       }
     };
@@ -434,9 +499,12 @@ export const SeatingPage: React.FC = () => {
   });
 
   // Xóa lịch sử học sinh đã gọi để bốc thăm lại từ đầu
-  const handleClearSpinHistory = () => {
+  const handleClearSpinHistory = async () => {
     if (spinHistory.length === 0) return;
-    if (window.confirm('Thầy có muốn làm mới danh sách học sinh đã gọi để bốc thăm lại từ đầu không?')) {
+    const confirmed = await confirmDialog(
+      'Thầy có muốn làm mới danh sách học sinh đã gọi để bốc thăm lại từ đầu không?'
+    );
+    if (confirmed) {
       setSpinHistory([]);
     }
   };
@@ -758,7 +826,7 @@ export const SeatingPage: React.FC = () => {
   const [isTimerWidgetOpen, setIsTimerWidgetOpen] = useState(false);
 
   // Bắt đầu vòng quay bốc thăm ngẫu nhiên học sinh hoặc đôi bạn cùng bàn
-  const handleStartRandomPick = (overrideMode?: 'single' | 'pair' | 'group4' | 'battle') => {
+  const handleStartRandomPick = async (overrideMode?: 'single' | 'pair' | 'group4' | 'battle') => {
     if (isSpinning) return;
 
     const activePickMode = overrideMode || pickMode;
@@ -773,7 +841,7 @@ export const SeatingPage: React.FC = () => {
     // 0. Chế độ Đối kháng 2 phe giữa 2 dãy (Team Battle)
     if (activePickMode === 'battle') {
       if (occupiedBattles.length === 0) {
-        alert('Chưa có đủ bàn học sinh ở 2 dãy khác nhau để tạo cặp đấu đối kháng!');
+        showToast('Chưa có đủ bàn học sinh ở 2 dãy khác nhau để tạo cặp đấu đối kháng!', 'warning');
         return;
       }
 
@@ -886,7 +954,7 @@ export const SeatingPage: React.FC = () => {
     // 1. Chế độ Nhóm 4 bạn (Ghép 2 bàn trên - dưới)
     if (activePickMode === 'group4') {
       if (occupiedGroups.length === 0) {
-        alert('Chưa có nhóm nào (tối thiểu 2 học sinh ngồi ở 2 bàn ghép trên - dưới) để bốc thăm nhóm 4!');
+        showToast('Chưa có nhóm nào (tối thiểu 2 học sinh ngồi ở 2 bàn ghép trên - dưới) để bốc thăm nhóm 4!', 'warning');
         return;
       }
 
@@ -996,7 +1064,7 @@ export const SeatingPage: React.FC = () => {
     // 2. Chế độ Đôi bạn cùng bàn (Pair)
     if (activePickMode === 'pair') {
       if (occupiedPairs.length === 0) {
-        alert('Chưa có bàn nào có đủ 2 học sinh ngồi cạnh nhau trên sơ đồ để bốc thăm đôi bạn!');
+        showToast('Chưa có bàn nào có đủ 2 học sinh ngồi cạnh nhau trên sơ đồ để bốc thăm đôi bạn!', 'warning');
         return;
       }
 
@@ -1121,23 +1189,27 @@ export const SeatingPage: React.FC = () => {
 
     // 3. Chế độ Cá nhân (Single)
     if (occupiedSeats.length === 0) {
-      alert('Chưa có học sinh nào trên sơ đồ để bốc thăm!');
+      showToast('Chưa có học sinh nào trên sơ đồ để bốc thăm!', 'warning');
       return;
     }
 
     if (eligibleSeats.length === 0) {
       if (excludeCalled && calledStudentIds.size > 0) {
-        if (
-          window.confirm(
-            'Tất cả học sinh trong lớp đã được gọi phát biểu!\nThầy có muốn tự động làm mới danh sách đã gọi để bắt đầu vòng bốc thăm mới ngay không?'
-          )
-        ) {
+        const confirmed = await confirmDialog({
+          title: 'Đã gọi hết cả lớp',
+          message:
+            'Tất cả học sinh trong lớp đã được gọi phát biểu!\nThầy có muốn tự động làm mới danh sách đã gọi để bắt đầu vòng bốc thăm mới ngay không?',
+          confirmLabel: 'Làm mới vòng quay',
+          variant: 'default',
+        });
+        if (confirmed) {
           setSpinHistory([]);
           return;
         }
       }
-      alert(
-        'Không có học sinh nào phù hợp với bộ lọc hiện tại!\nThầy vui lòng chọn lại bộ lọc hoặc bấm nút 🔄 trên thanh điều khiển để làm mới danh sách đã gọi.'
+      showToast(
+        'Không có học sinh nào phù hợp với bộ lọc hiện tại! Thầy vui lòng chọn lại bộ lọc hoặc bấm nút làm mới danh sách đã gọi.',
+        'warning'
       );
       return;
     }
@@ -1398,6 +1470,21 @@ export const SeatingPage: React.FC = () => {
     }
   };
 
+  const handleStartRandomPickRef = useRef(handleStartRandomPick);
+  handleStartRandomPickRef.current = handleStartRandomPick;
+
+  const allClassStudentsRef = useRef(allClassStudents);
+  allClassStudentsRef.current = allClassStudents;
+
+  const handleToggleViewModeRef = useRef(handleToggleViewMode);
+  handleToggleViewModeRef.current = handleToggleViewMode;
+
+  const handleToggleFullscreenRef = useRef(handleToggleFullscreen);
+  handleToggleFullscreenRef.current = handleToggleFullscreen;
+
+  const handleToggleSplitModeRef = useRef(handleToggleSplitMode);
+  handleToggleSplitModeRef.current = handleToggleSplitMode;
+
   // Khởi tạo kênh Broadcast Realtime đồng bộ với Bàn Điều Khiển Điện Thoại của Thầy
   useEffect(() => {
     if (!classId || !remoteSession) return;
@@ -1429,7 +1516,7 @@ export const SeatingPage: React.FC = () => {
         onTriggerSpin: (mode) => {
           setRemoteToast(`📱 Nhận lệnh bốc thăm (${mode.toUpperCase()}) từ điện thoại...`);
           setTimeout(() => setRemoteToast(null), 2500);
-          handleStartRandomPick(mode);
+          handleStartRandomPickRef.current(mode);
         },
         onTriggerTimer: (action, durationSeconds) => {
           setIsTimerWidgetOpen(true);
@@ -1442,7 +1529,7 @@ export const SeatingPage: React.FC = () => {
         onAwardPoints: async (payload) => {
           try {
             if (payload.studentId) {
-              const targetStudent = allClassStudents.find((s) => s.id === payload.studentId);
+              const targetStudent = allClassStudentsRef.current.find((s) => s.id === payload.studentId);
               const targetName = targetStudent?.fullName || (targetStudent as any)?.full_name || 'Học sinh';
 
               await pointsService.createTransaction({
@@ -1471,10 +1558,10 @@ export const SeatingPage: React.FC = () => {
           }
         },
         onToggleViewMode: (mode) => {
-          handleToggleViewMode(mode);
+          handleToggleViewModeRef.current(mode);
         },
         onToggleFullscreen: () => {
-          handleToggleFullscreen();
+          handleToggleFullscreenRef.current();
         },
       }
     );
@@ -1486,7 +1573,7 @@ export const SeatingPage: React.FC = () => {
       remoteChannelRef.current = null;
       setIsRemoteConnected(false);
     };
-  }, [classId, remoteSession.sessionId, remoteSession.pin, allClassStudents]);
+  }, [classId, remoteSession]);
 
   // Phím tắt bàn phím cho giáo viên: F (Fullscreen), R (Bốc thăm), T (Đếm giờ), S (Bảng phụ)
   useEffect(() => {
@@ -1497,29 +1584,30 @@ export const SeatingPage: React.FC = () => {
       }
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
-        handleToggleFullscreen();
+        handleToggleFullscreenRef.current();
       } else if (e.key === 'r' || e.key === 'R') {
         e.preventDefault();
-        handleStartRandomPick(pickMode);
+        handleStartRandomPickRef.current(pickMode);
       } else if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
         setIsTimerWidgetOpen((prev) => !prev);
       } else if (e.key === 's' || e.key === 'S') {
         if (isFullscreen) {
           e.preventDefault();
-          handleToggleSplitMode();
+          handleToggleSplitModeRef.current();
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isFullscreen, isSpinning, occupiedSeats, eligibleSeats, pickMode]);
+  }, [isFullscreen, pickMode]);
 
   // Cấu hình tiêu đề hành chính cho bản in & xuất file PDF
   const { headerConfig, updateHeaderConfig, resetHeaderConfig } = useSeatingPrintConfig({
     currentClass,
     userFullName: user?.fullName,
+    userPhone: user?.phone,
     isRotationEnabled,
     activeWeekMode,
     schoolWeekNumber: schoolWeekInfo.weekNumber,
@@ -1528,7 +1616,7 @@ export const SeatingPage: React.FC = () => {
   const handleExportPdf = async () => {
     const printEl = document.getElementById('seating-print-layout');
     if (!printEl) {
-      alert('Không tìm thấy sơ đồ lớp để xuất PDF');
+      showToast('Không tìm thấy sơ đồ lớp để xuất PDF', 'warning');
       return;
     }
 
@@ -1536,13 +1624,14 @@ export const SeatingPage: React.FC = () => {
     try {
       const cleanName = (headerConfig.className || '6A6').replace(/^lớp\s+/i, '').replace(/\s+/g, '_');
       const dateStr = new Date().toISOString().slice(0, 10);
+      const { pdfExportService } = await import('../../reports/services/pdfExportService');
       await pdfExportService.exportToPdf(printEl, {
         fileName: `So_Do_Cho_Ngoi_${cleanName}_${dateStr}.pdf`,
         orientation: 'landscape',
       });
     } catch (err) {
       console.error('Lỗi xuất PDF sơ đồ lớp:', err);
-      alert('Có lỗi xảy ra khi xuất PDF. Thầy có thể dùng nút IN SƠ ĐỒ LỚP A4 và chọn "Lưu dưới dạng PDF" của trình duyệt.');
+      showToast('Có lỗi xảy ra khi xuất PDF. Thầy có thể dùng nút IN SƠ ĐỒ LỚP A4 và chọn "Lưu dưới dạng PDF" của trình duyệt.', 'error');
     } finally {
       setIsExportingPdf(false);
     }
@@ -1695,61 +1784,71 @@ export const SeatingPage: React.FC = () => {
         onOpenClusterModal={() => setIsClusterModalOpen(true)}
       />
 
-      {/* 3. Khung Sơ Đồ Lớp Học Tương Tác */}
-      <SeatingGrid
-        isLoading={isLoading}
-        viewMode={viewMode}
-        zoomLevel={zoomLevel}
-        isFullscreen={isFullscreen}
-        isLargeTextMode={isLargeTextMode}
-        highlightedSeatKey={highlightedSeatKey}
-        winnerSeatKey={winnerSeatKey}
-        onResetView={handleResetView}
-        schoolName={currentClass?.schoolName || 'TRƯỜNG THCS TÂN HẢI'}
-        className={currentClass?.name || 'LỚP 6A6'}
-        logoUrl={currentClass?.logoUrl}
-        customHeader={headerConfig}
-        totalStudentsCount={totalStudentsCount}
-        femaleStudentsCount={femaleStudentsCount}
-        isRotationEnabled={isRotationEnabled}
-        activeWeekMode={activeWeekMode}
-        schoolWeekInfo={schoolWeekInfo}
-        totalRows={totalRows}
-        aisles={aisles}
-        assignmentGrid={assignmentGrid}
-        medicalAnalysis={medicalAnalysis}
-        clusterDeskKeys={clusterDeskKeys}
-        sickReasonMap={sickReasonMap}
-        isMedicalMode={isMedicalMode}
-        selectedSourceSeat={selectedSourceSeat}
-        draggedSeat={draggedSeat}
-        dragOverPos={dragOverPos}
-        elementsConfig={elementsConfig}
-        onUpdateElementsConfig={updateElementsConfig}
-        onDragStart={handleDragStart}
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onSeatClick={(r, c, assignment) => {
-          if (assignment?.student && isMedicalMode && (medicalAnalysis.sickStudentIds.has(assignment.student.id) || medicalAnalysis.atRiskNeighborStudentIds.has(assignment.student.id))) {
-            setSelectedStudent(assignment.student);
-          }
-          handleSeatClick(r, c, assignment);
-        }}
-        classId={classId}
-        calledStudentIds={calledStudentIds}
-      />
+      {/* 3. Khung Sơ Đồ Lớp Học Tương Tác & Hàng Ghế Chờ Xếp Chỗ */}
+      <div className={`w-full ${benchPosition === 'right' ? 'flex flex-col xl:flex-row items-start gap-3 xl:gap-4' : 'space-y-6'}`}>
+        {/* Cột chính: Sơ đồ lớp học */}
+        <div className="flex-1 min-w-0 w-full overflow-hidden">
+          <SeatingGrid
+            isLoading={isLoading}
+            viewMode={viewMode}
+            zoomLevel={zoomLevel}
+            isFullscreen={isFullscreen}
+            isLargeTextMode={isLargeTextMode}
+            highlightedSeatKey={highlightedSeatKey}
+            winnerSeatKey={winnerSeatKey}
+            onResetView={handleResetView}
+            schoolName={currentClass?.schoolName || 'TRƯỜNG THCS TÂN HẢI'}
+            className={currentClass?.name || 'LỚP 6A6'}
+            logoUrl={currentClass?.logoUrl}
+            customHeader={headerConfig}
+            totalStudentsCount={totalStudentsCount}
+            femaleStudentsCount={femaleStudentsCount}
+            isRotationEnabled={isRotationEnabled}
+            activeWeekMode={activeWeekMode}
+            schoolWeekInfo={schoolWeekInfo}
+            totalRows={totalRows}
+            aisles={aisles}
+            assignmentGrid={assignmentGrid}
+            assignmentGrid2D={assignmentGrid2D}
+            medicalAnalysis={medicalAnalysis}
+            clusterDeskKeys={clusterDeskKeys}
+            sickReasonMap={sickReasonMap}
+            isMedicalMode={isMedicalMode}
+            selectedSourceSeat={selectedSourceSeat}
+            draggedSeat={draggedSeat}
+            dragOverPos={dragOverPos}
+            elementsConfig={elementsConfig}
+            onUpdateElementsConfig={updateElementsConfig}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            onSeatClick={(r, c, assignment) => {
+              if (assignment?.student && isMedicalMode && (medicalAnalysis.sickStudentIds.has(assignment.student.id) || medicalAnalysis.atRiskNeighborStudentIds.has(assignment.student.id))) {
+                setSelectedStudent(assignment.student);
+              }
+              handleSeatClick(r, c, assignment);
+            }}
+            classId={classId}
+            calledStudentIds={calledStudentIds}
+          />
+        </div>
 
-      {/* 3.1. Khay học sinh chờ xếp chỗ (Waiting Bench / Drawer) */}
-      <WaitingBenchDrawer
-        unassignedStudents={unassignedStudents}
-        selectedBenchStudent={selectedBenchStudent}
-        onSelectBenchStudent={setSelectedBenchStudent}
-        onDragStartBenchStudent={(_e, s) => setDraggedBenchStudent(s)}
-        onDropOnBench={handleDropOnBench}
-        onAutoSeatRemaining={handleAutoSeatRemaining}
-        emptySeatCount={emptySeatCount}
-      />
+        {/* Hàng Ghế Chờ Xếp Chỗ (Cột bên phải cạnh sơ đồ hoặc dưới chân) */}
+        <div className={benchPosition === 'right' ? 'w-full xl:w-60 2xl:w-64 shrink-0 xl:sticky xl:top-4 z-20' : 'w-full'}>
+          <WaitingBenchDrawer
+            position={benchPosition}
+            onTogglePosition={handleToggleBenchPosition}
+            unassignedStudents={unassignedStudents}
+            selectedBenchStudent={selectedBenchStudent}
+            onSelectBenchStudent={setSelectedBenchStudent}
+            onDragStartBenchStudent={(_e, s) => setDraggedBenchStudent(s)}
+            onDropOnBench={handleDropOnBench}
+            onAutoSeatRemaining={handleAutoSeatRemaining}
+            emptySeatCount={emptySeatCount}
+          />
+        </div>
+      </div>
       </div>
 
       {/* Cột bảng tiện ích sinh hoạt lớp (chỉ xuất hiện khi Toàn màn hình & Bật Bảng Phụ) */}
@@ -1764,143 +1863,166 @@ export const SeatingPage: React.FC = () => {
         />
       )}
 
-      {/* 4. MODALS */}
-      {/* 4.1. Modal Chi tiết học sinh khi xem trong chế độ y tế */}
-      <StudentMedicalModal
-        student={selectedStudent}
-        medicalAnalysis={medicalAnalysis}
-        sickReasonMap={sickReasonMap}
-        onClose={() => setSelectedStudent(null)}
-      />
+      {/* 4. MODALS & DRAWERS (Tối ưu Lazy Loading & Code-Splitting) */}
+      <Suspense fallback={null}>
+        {/* 4.1. Modal Chi tiết học sinh khi xem trong chế độ y tế */}
+        {selectedStudent && (
+          <StudentMedicalModal
+            student={selectedStudent}
+            medicalAnalysis={medicalAnalysis}
+            sickReasonMap={sickReasonMap}
+            onClose={() => setSelectedStudent(null)}
+          />
+        )}
 
-      {/* 4.2. Modal Cụm Lây Nhiễm Bàn Học */}
-      <ClusterDetailModal
-        isOpen={isClusterModalOpen}
-        onClose={() => setIsClusterModalOpen(false)}
-        clusters={medicalAnalysis.clusters}
-        onOpenMedicalReport={() => setIsMedicalReportOpen(true)}
-      />
+        {/* 4.2. Modal Cụm Lây Nhiễm Bàn Học */}
+        {isClusterModalOpen && (
+          <ClusterDetailModal
+            isOpen={isClusterModalOpen}
+            onClose={() => setIsClusterModalOpen(false)}
+            clusters={medicalAnalysis.clusters}
+            onOpenMedicalReport={() => setIsMedicalReportOpen(true)}
+          />
+        )}
 
-      {/* 4.3. Modal Báo Cáo Y Tế Học Đường */}
-      {epidemicAlert && (
-        <MedicalReportModal
-          isOpen={isMedicalReportOpen}
-          onClose={() => setIsMedicalReportOpen(false)}
-          alert={epidemicAlert}
-          className={currentClass?.name || 'LỚP 6A6'}
-          schoolName={currentClass?.schoolName || 'TRƯỜNG THCS TÂN HẢI'}
-          teacherName="Thầy Phan Văn Bộ"
+        {/* 4.3. Modal Báo Cáo Y Tế Học Đường */}
+        {epidemicAlert && isMedicalReportOpen && (
+          <MedicalReportModal
+            isOpen={isMedicalReportOpen}
+            onClose={() => setIsMedicalReportOpen(false)}
+            alert={epidemicAlert}
+            className={currentClass?.name || 'LỚP 6A6'}
+            schoolName={currentClass?.schoolName || 'TRƯỜNG THCS TÂN HẢI'}
+            teacherName="Thầy Phan Văn Bộ"
+          />
+        )}
+
+        {/* 4.4. Modal Tùy Chỉnh Ngày Bắt Đầu Năm Học */}
+        {isStartDateModalOpen && (
+          <SchoolYearStartModal
+            isOpen={isStartDateModalOpen}
+            onClose={() => setIsStartDateModalOpen(false)}
+            currentStartDate={schoolYearStartDate}
+            onSave={handleSaveStartDate}
+          />
+        )}
+
+        {/* 4.5. Modal Quản lý Bản Mẫu Sơ Đồ (Seating Presets) */}
+        {isPresetsModalOpen && (
+          <SeatingPresetsModal
+            isOpen={isPresetsModalOpen}
+            onClose={() => setIsPresetsModalOpen(false)}
+            presets={presets}
+            currentAssignments={assignments}
+            currentElementsConfig={elementsConfig}
+            onSaveCurrentAsPreset={handleSaveCurrentAsPreset}
+            onApplyPreset={(preset) => {
+              handleApplyPreset(preset);
+              if (preset.elementsConfig) {
+                updateElementsConfig(preset.elementsConfig);
+              }
+            }}
+            onDeletePreset={handleDeletePreset}
+            onUpdatePreset={handleUpdatePreset}
+          />
+        )}
+
+        {/* 4.6. Modal Cấu Hình Không Gian Phòng Học */}
+        {isLayoutConfigModalOpen && (
+          <RoomLayoutConfigModal
+            isOpen={isLayoutConfigModalOpen}
+            onClose={() => setIsLayoutConfigModalOpen(false)}
+            currentRows={totalRows}
+            currentCols={totalCols}
+            totalStudents={allClassStudents.length}
+            elementsConfig={elementsConfig}
+            onSave={handleUpdateLayoutDimensions}
+            onSaveElementsConfig={updateElementsConfig}
+          />
+        )}
+
+        {/* 4.7. Modal Tùy Chỉnh Tiêu Đề Văn Bản Hành Chính & In / Xuất PDF A4 */}
+        {isPrintModalOpen && (
+          <SeatingPrintModal
+            isOpen={isPrintModalOpen}
+            onClose={() => setIsPrintModalOpen(false)}
+            headerConfig={headerConfig}
+            onUpdateHeaderConfig={updateHeaderConfig}
+            onResetHeaderConfig={resetHeaderConfig}
+            logoUrl={currentClass?.logoUrl}
+            onExportPdf={handleExportPdf}
+            isExportingPdf={isExportingPdf}
+            totalStudents={totalStudentsCount}
+            femaleStudents={femaleStudentsCount}
+            elementsConfig={elementsConfig}
+            userPhone={user?.phone}
+          />
+        )}
+
+        {/* 4.8. Widget Đếm Ngược Thời Gian Thảo Luận Nhóm / Sinh Hoạt Lớp */}
+        <ClassroomTimerWidget
+          isOpen={isTimerWidgetOpen}
+          onClose={() => setIsTimerWidgetOpen(false)}
+          externalAction={timerExternalAction}
+          onTimerStateChange={handleTimerStateChange}
         />
-      )}
 
-      {/* 4.4. Modal Tùy Chỉnh Ngày Bắt Đầu Năm Học */}
-      <SchoolYearStartModal
-        isOpen={isStartDateModalOpen}
-        onClose={() => setIsStartDateModalOpen(false)}
-        currentStartDate={schoolYearStartDate}
-        onSave={handleSaveStartDate}
-      />
+        {/* 4.9. Modal Chúc Mừng Học Sinh Trúng Thưởng Vòng Quay May Mắn */}
+        {isWinnerModalOpen && (
+          <RandomStudentModal
+            isOpen={isWinnerModalOpen}
+            winner={winnerStudent}
+            onSpinAgain={handleStartRandomPick}
+            onAwardPoints={handleAwardPoints}
+            onAssignTask={handleAssignTask}
+            onClose={() => {
+              setIsWinnerModalOpen(false);
+              setWinnerSeatKey(null);
+              setHighlightedSeatKey(null);
+            }}
+          />
+        )}
 
-      {/* 4.5. Modal Quản lý Bản Mẫu Sơ Đồ (Seating Presets) */}
-      <SeatingPresetsModal
-        isOpen={isPresetsModalOpen}
-        onClose={() => setIsPresetsModalOpen(false)}
-        presets={presets}
-        currentAssignments={assignments}
-        currentElementsConfig={elementsConfig}
-        onSaveCurrentAsPreset={handleSaveCurrentAsPreset}
-        onApplyPreset={(preset) => {
-          handleApplyPreset(preset);
-          if (preset.elementsConfig) {
-            updateElementsConfig(preset.elementsConfig);
-          }
-        }}
-        onDeletePreset={handleDeletePreset}
-        onUpdatePreset={handleUpdatePreset}
-      />
+        {/* 4.10. Modal Đấu Trí Đối Kháng 2 Dãy (Team Battle Mode) */}
+        {isBattleModalOpen && (
+          <TeamBattleModal
+            isOpen={isBattleModalOpen}
+            battle={currentBattle}
+            onSpinAgain={handleStartRandomPick}
+            onAwardPoints={handleAwardBattlePoints}
+            onAssignTask={handleAssignBattleTask}
+            onClose={() => {
+              setIsBattleModalOpen(false);
+              setWinnerSeatKey(null);
+              setHighlightedSeatKey(null);
+            }}
+          />
+        )}
 
-      {/* 4.6. Modal Cấu Hình Không Gian Phòng Học */}
-      <RoomLayoutConfigModal
-        isOpen={isLayoutConfigModalOpen}
-        onClose={() => setIsLayoutConfigModalOpen(false)}
-        currentRows={totalRows}
-        currentCols={totalCols}
-        totalStudents={allClassStudents.length}
-        elementsConfig={elementsConfig}
-        onSave={handleUpdateLayoutDimensions}
-        onSaveElementsConfig={updateElementsConfig}
-      />
+        {/* 4.11. Modal Quét QR Ghép Nối Điện Thoại Điều Khiển Từ Xa (Remote Deck) */}
+        {isRemoteModalOpen && (
+          <RemotePairingModal
+            isOpen={isRemoteModalOpen}
+            onClose={() => setIsRemoteModalOpen(false)}
+            session={remoteSession}
+            isConnected={isRemoteConnected}
+            connectedDeviceName={connectedDeviceName}
+          />
+        )}
 
-      {/* 4.7. Modal Tùy Chỉnh Tiêu Đề Văn Bản Hành Chính & In / Xuất PDF A4 */}
-      <SeatingPrintModal
-        isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        headerConfig={headerConfig}
-        onUpdateHeaderConfig={updateHeaderConfig}
-        onResetHeaderConfig={resetHeaderConfig}
-        logoUrl={currentClass?.logoUrl}
-        onExportPdf={handleExportPdf}
-        isExportingPdf={isExportingPdf}
-        totalStudents={totalStudentsCount}
-        femaleStudents={femaleStudentsCount}
-        elementsConfig={elementsConfig}
-      />
-
-      {/* 4.8. Widget Đếm Ngược Thời Gian Thảo Luận Nhóm / Sinh Hoạt Lớp */}
-      <ClassroomTimerWidget
-        isOpen={isTimerWidgetOpen}
-        onClose={() => setIsTimerWidgetOpen(false)}
-        externalAction={timerExternalAction}
-        onTimerStateChange={handleTimerStateChange}
-      />
-
-      {/* 4.9. Modal Chúc Mừng Học Sinh Trúng Thưởng Vòng Quay May Mắn */}
-      <RandomStudentModal
-        isOpen={isWinnerModalOpen}
-        winner={winnerStudent}
-        onSpinAgain={handleStartRandomPick}
-        onAwardPoints={handleAwardPoints}
-        onAssignTask={handleAssignTask}
-        onClose={() => {
-          setIsWinnerModalOpen(false);
-          setWinnerSeatKey(null);
-          setHighlightedSeatKey(null);
-        }}
-      />
-
-      {/* 4.10. Modal Đấu Trí Đối Kháng 2 Dãy (Team Battle Mode) */}
-      <TeamBattleModal
-        isOpen={isBattleModalOpen}
-        battle={currentBattle}
-        onSpinAgain={handleStartRandomPick}
-        onAwardPoints={handleAwardBattlePoints}
-        onAssignTask={handleAssignBattleTask}
-        onClose={() => {
-          setIsBattleModalOpen(false);
-          setWinnerSeatKey(null);
-          setHighlightedSeatKey(null);
-        }}
-      />
-
-      {/* 4.11. Modal Quét QR Ghép Nối Điện Thoại Điều Khiển Từ Xa (Remote Deck) */}
-      <RemotePairingModal
-        isOpen={isRemoteModalOpen}
-        onClose={() => setIsRemoteModalOpen(false)}
-        session={remoteSession}
-        isConnected={isRemoteConnected}
-        connectedDeviceName={connectedDeviceName}
-      />
-
-      {/* 4.12. Bảng Trượt Xem Danh Sách Học Sinh Đã Bốc Thăm (Called Students Drawer) */}
-      <CalledStudentsDrawer
-        isOpen={isCalledDrawerOpen}
-        onClose={() => setIsCalledDrawerOpen(false)}
-        historyItems={spinHistory}
-        onRemoveItem={handleRemoveFromSpinHistory}
-        onClearAll={handleClearSpinHistory}
-        totalStudents={allClassStudents.length}
-        onAwardPoints={handleAwardCalledStudentPoints}
-      />
+        {/* 4.12. Bảng Trượt Xem Danh Sách Học Sinh Đã Bốc Thăm (Called Students Drawer) */}
+        {isCalledDrawerOpen && (
+          <CalledStudentsDrawer
+            isOpen={isCalledDrawerOpen}
+            onClose={() => setIsCalledDrawerOpen(false)}
+            historyItems={spinHistory}
+            onRemoveItem={handleRemoveFromSpinHistory}
+            onClearAll={handleClearSpinHistory}
+            totalStudents={allClassStudents.length}
+            onAwardPoints={handleAwardCalledStudentPoints}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

@@ -171,8 +171,15 @@ export const excelParser = {
       const groupName = row['Tổ'] || row['To'] || row['Group'] || '';
       // Chức vụ
       const classRole = row['Chức vụ'] || row['Vai trò'] || row['Chuc vu'] || 'Thành viên';
-      // Bán trú
-      const boardingType = row['Bán trú'] || row['Lưu trú'] || row['Ban tru'] || 'Bán trú';
+      // Lưu trú (mặc định Ngoại trú)
+      const boardingType =
+        row['Hình thức lưu trú'] ||
+        row['HÌNH THỨC LƯU TRÚ'] ||
+        row['Ngoại trú'] ||
+        row['Bán trú'] ||
+        row['Lưu trú'] ||
+        row['Ban tru'] ||
+        'Ngoại trú';
       // Mục tiêu & Năng khiếu
       const goals = row['Mục tiêu'] || row['Muc tieu'] || '';
       const talents = row['Năng khiếu'] || row['Nang khieu'] || '';

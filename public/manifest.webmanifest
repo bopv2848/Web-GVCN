@@ -1,0 +1,63 @@
+{
+  "name": "Web-GVCN • Hệ thống Quản trị Lớp học Thông minh",
+  "short_name": "Web-GVCN",
+  "description": "Ứng dụng hỗ trợ Giáo viên chủ nhiệm quản trị lớp học, sơ đồ chỗ ngồi, điểm danh và thi đua nề nếp",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#1e293b",
+  "categories": ["education", "productivity"],
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screenshots/desktop-dashboard.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Bảng điều khiển Tổng quan lớp học Web-GVCN trên máy tính"
+    },
+    {
+      "src": "/screenshots/desktop-points.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Chấm điểm nề nếp & thi đua 2 cột trực quan"
+    },
+    {
+      "src": "/screenshots/mobile-dashboard.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Tổng quan lớp học & theo dõi thi đua trên điện thoại"
+    },
+    {
+      "src": "/screenshots/mobile-seating.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Sơ đồ chỗ ngồi lớp học thông minh trên điện thoại"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Student } from '../../../types/student';
-import { getShortRole, getGroupColorDot } from '../utils/seatingRoleUtils';
+import { getGroupColorDot, getPrintRoleBadge } from '../utils/seatingRoleUtils';
 import { splitStudentName } from '../utils/seatingPrintNameUtils';
 import { computeCompensatedNameSizes } from '../utils/seatingZoomUtils';
 
@@ -132,7 +132,7 @@ export const DeskCell: React.FC<DeskCellProps> = ({
     }
   }
 
-  const shortRole = getShortRole(student.classRole);
+  const roleBadge = getPrintRoleBadge(student.classRole, false);
   const groupDot = getGroupColorDot(student.groupName);
   const studentNameLines = splitStudentName(student.fullName);
 
@@ -141,37 +141,23 @@ export const DeskCell: React.FC<DeskCellProps> = ({
   const isVeryLongName = nameWords.length >= 5 || student.fullName.trim().length >= 22;
   const isLongName = nameWords.length >= 4 || student.fullName.trim().length >= 16;
 
-  let firstLineClass = '';
-  let secondLineClass = '';
-  let singleLineClass = '';
+  // Điều chỉnh khoảng cách ký tự (tracking) và độ đậm font theo độ dài thực tế để chữ không tràn ô
+  const secondLineLength = studentNameLines.secondLine.length;
+  const secondLineTracking =
+    secondLineLength >= 11
+      ? 'tracking-tighter font-bold'
+      : secondLineLength >= 9
+      ? 'tracking-tight font-bold'
+      : 'tracking-normal font-extrabold';
 
-  if (isLargeTextMode) {
-    // Chế độ Chữ Siêu To: Tên chính cực to rõ, phóng lớn cho tầm nhìn xa
-    if (isVeryLongName) {
-      firstLineClass = 'text-[11.5px] sm:text-[12.5px] font-bold text-slate-700 leading-tight';
-      secondLineClass = 'text-[15.5px] sm:text-[17px] font-extrabold text-slate-950 tracking-tight leading-tight';
-    } else if (isLongName) {
-      firstLineClass = 'text-[12px] sm:text-[13px] font-bold text-slate-700 leading-tight';
-      secondLineClass = 'text-[17px] sm:text-[18.5px] font-extrabold text-slate-950 tracking-tight leading-tight';
-    } else {
-      firstLineClass = 'text-[12.5px] sm:text-[13.5px] font-extrabold text-slate-700 leading-tight';
-      secondLineClass = 'text-[18.5px] sm:text-[20px] font-extrabold text-slate-950 tracking-tight leading-tight';
-    }
-    singleLineClass = 'text-[18px] sm:text-[20px] font-extrabold text-slate-950 tracking-tight leading-normal';
-  } else {
-    // Chế độ Chuẩn (xem gần trên máy tính)
-    if (isVeryLongName) {
-      firstLineClass = 'text-[9.5px] sm:text-[10px] font-semibold text-slate-600 leading-tight';
-      secondLineClass = 'text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 tracking-tight leading-tight';
-    } else if (isLongName) {
-      firstLineClass = 'text-[10px] sm:text-[10.5px] font-semibold text-slate-600 leading-tight';
-      secondLineClass = 'text-[12.5px] sm:text-[13px] font-extrabold text-slate-900 tracking-tight leading-tight';
-    } else {
-      firstLineClass = 'text-[10.5px] sm:text-[11px] font-semibold text-slate-600 leading-tight';
-      secondLineClass = 'text-[13px] sm:text-[13.5px] font-extrabold text-slate-900 tracking-tight leading-tight';
-    }
-    singleLineClass = 'text-[13px] sm:text-[14px] font-extrabold text-slate-900 tracking-tight leading-normal';
-  }
+  const firstLineTracking =
+    studentNameLines.firstLine.length >= 10
+      ? 'tracking-tight'
+      : 'tracking-normal';
+
+  const firstLineClass = `${firstLineTracking} font-semibold text-slate-600 leading-tight`;
+  const secondLineClass = `${secondLineTracking} ${isLargeTextMode ? 'text-slate-950' : 'text-slate-900'} leading-tight`;
+  const singleLineClass = `${student.fullName.length >= 10 ? 'tracking-tight' : 'tracking-normal'} font-extrabold ${isLargeTextMode ? 'text-slate-950' : 'text-slate-900'} leading-normal`;
 
   // Tự động tính toán bù trừ tỷ lệ cỡ chữ theo mức Zoom (Zoom Compensation)
   const compensatedSizes = computeCompensatedNameSizes(
@@ -179,8 +165,9 @@ export const DeskCell: React.FC<DeskCellProps> = ({
     isLargeTextMode,
     isLongName,
     isVeryLongName,
-    studentNameLines.secondLine.length,
-    studentNameLines.firstLine.length
+    studentNameLines.hasSplit ? studentNameLines.secondLine.length : student.fullName.trim().length,
+    studentNameLines.firstLine.length,
+    student.fullName.trim().length
   );
 
   return (
@@ -198,7 +185,7 @@ export const DeskCell: React.FC<DeskCellProps> = ({
           : isLargeTextMode
           ? 'min-h-[7.25rem] sm:min-h-[7.75rem]'
           : 'min-h-[6.5rem] sm:min-h-[7rem]'
-      } h-full px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-2xl transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between select-none ${cardStyle}`}
+      } h-full px-1 py-1.5 sm:px-1.5 sm:py-2 rounded-2xl transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between select-none ${cardStyle}`}
       title={
         isSelectedForSwap
           ? `Đang chọn ${student.fullName}. Chạm vào bạn khác hoặc ghế trống để đổi chỗ!`
@@ -256,12 +243,13 @@ export const DeskCell: React.FC<DeskCellProps> = ({
           )}
           {badgeEl ? (
             badgeEl
-          ) : shortRole ? (
+          ) : roleBadge ? (
             <span
-              className="px-1.5 py-0.5 rounded-md font-black shadow-none bg-blue-100 text-blue-900 border border-blue-300/80 text-[9.5px]"
+              className={`px-1.5 py-0.5 rounded-md font-black shadow-none flex items-center gap-0.5 text-[9.5px] ${roleBadge.className}`}
               title={`Ban cán sự: ${student.classRole}`}
             >
-              {shortRole}
+              {roleBadge.icon && <span className="text-[10px] leading-none">{roleBadge.icon}</span>}
+              <span className="leading-none">{roleBadge.label}</span>
             </span>
           ) : null}
           {/* Biểu tượng kéo thả nhẹ */}
@@ -272,7 +260,7 @@ export const DeskCell: React.FC<DeskCellProps> = ({
       </div>
 
       {/* Tên học sinh (Canh giữa & Tự động co giãn cỡ chữ, đồng bộ đưa chữ lót + tên xuống hàng dưới) */}
-      <div className="mt-1 flex-1 flex flex-col justify-center items-center text-center px-0.5 w-full min-w-0 overflow-hidden">
+      <div className="mt-1 flex-1 flex flex-col justify-center items-center text-center px-0 w-full min-w-0 overflow-hidden">
         {studentNameLines.hasSplit ? (
           <div className="text-center w-full space-y-0.5 min-w-0">
             <span

@@ -34,6 +34,15 @@ export default defineConfig({
             if (id.includes('lucide-react') || id.includes('@phosphor-icons')) {
               return 'vendor-icons';
             }
+            if (id.includes('xlsx')) {
+              return 'vendor-excel';
+            }
+            if (id.includes('jspdf')) {
+              return 'vendor-jspdf';
+            }
+            if (id.includes('html2canvas')) {
+              return 'vendor-html2canvas';
+            }
           }
         },
       },

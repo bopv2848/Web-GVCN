@@ -1,7 +1,9 @@
+export type CategoryGroup = 'Học tập' | 'Nề nếp' | 'Vệ sinh' | 'Phong trào' | 'Điểm thưởng' | 'Đột xuất';
+
 export interface PointCategory {
   id: string;
   type: 'add' | 'subtract';
-  categoryGroup: 'Học tập' | 'Nề nếp' | 'Phong trào' | 'Đột xuất';
+  categoryGroup: CategoryGroup;
   title: string;
   defaultPoints: number;
   defaultStars: number;

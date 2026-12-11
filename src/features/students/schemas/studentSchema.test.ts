@@ -1,4 +1,4 @@
-﻿import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { studentSchema } from './studentSchema';
 
 describe('Student Schema Zod Validation', () => {
@@ -38,5 +38,34 @@ describe('Student Schema Zod Validation', () => {
 
     const result = studentSchema.safeParse(invalidData);
     expect(result.success).toBe(false);
+  });
+
+  it('mặc định hình thức lưu trú là Ngoại trú khi không truyền giá trị boardingType', () => {
+    const dataWithoutBoarding = {
+      fullName: 'Trần Thị Bình',
+      gender: 'Nữ',
+    };
+
+    const result = studentSchema.safeParse(dataWithoutBoarding);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.boardingType).toBe('Ngoại trú');
+    }
+  });
+
+  it('cho phép lưu Bán trú hoặc Nội trú khi người dùng chỉ định rõ', () => {
+    const dataBanTru = studentSchema.parse({
+      fullName: 'Lê Văn Cường',
+      gender: 'Nam',
+      boardingType: 'Bán trú',
+    });
+    expect(dataBanTru.boardingType).toBe('Bán trú');
+
+    const dataNoiTru = studentSchema.parse({
+      fullName: 'Phạm Thị Duyên',
+      gender: 'Nữ',
+      boardingType: 'Nội trú',
+    });
+    expect(dataNoiTru.boardingType).toBe('Nội trú');
   });
 });

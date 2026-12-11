@@ -67,11 +67,17 @@ describe('SeatingPrintLayout Component', () => {
       />
     );
 
-    // Kiểm tra 4 dãy
-    expect(screen.getByText('DÃY 4')).toBeInTheDocument();
-    expect(screen.getByText('DÃY 3')).toBeInTheDocument();
-    expect(screen.getByText('DÃY 2')).toBeInTheDocument();
-    expect(screen.getByText('DÃY 1')).toBeInTheDocument();
+    // Kiểm tra 4 dãy (mặc định định dạng day_to hiển thị DÃY TỔ)
+    expect(screen.getByText('DÃY TỔ 4')).toBeInTheDocument();
+    expect(screen.getByText('DÃY TỔ 3')).toBeInTheDocument();
+    expect(screen.getByText('DÃY TỔ 2')).toBeInTheDocument();
+    expect(screen.getByText('DÃY TỔ 1')).toBeInTheDocument();
+
+    // Đảm bảo không còn hiển thị nhãn vị trí phụ (Cửa sổ, Giữa trái, Giữa phải, Hành lang) trên tiêu đề Dãy
+    expect(screen.queryByText(/Cửa sổ/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Giữa trái/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Giữa phải/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hành lang/i)).not.toBeInTheDocument();
 
     // Kiểm tra học sinh được xếp chỗ (2 dòng: họ Phan và tên Minh Khang)
     expect(screen.getByText('Phan')).toBeInTheDocument();
@@ -99,9 +105,9 @@ describe('SeatingPrintLayout Component', () => {
           className: 'LỚP 6A6 CHỌN',
           title: 'SƠ ĐỒ BÀN HỌC CHÍNH THỨC',
           teacherName: 'Cô Nguyễn Thị Mai',
+          phoneNumber: '0901234567',
           academicYear: '2025 - 2026',
           appliedDate: '15/09/2025',
-          modeNote: 'Ban hành theo Quyết định số 12/QĐ-THCS',
         }}
       />
     );
@@ -110,8 +116,8 @@ describe('SeatingPrintLayout Component', () => {
     expect(screen.getByText('LỚP 6A6 CHỌN')).toBeInTheDocument();
     expect(screen.getByText('SƠ ĐỒ BÀN HỌC CHÍNH THỨC')).toBeInTheDocument();
     expect(screen.getByText(/Cô Nguyễn Thị Mai/i)).toBeInTheDocument();
+    expect(screen.getByText(/0901\.234\.567/i)).toBeInTheDocument();
     expect(screen.getByText(/2025 - 2026/i)).toBeInTheDocument();
-    expect(screen.getByText('Ban hành theo Quyết định số 12/QĐ-THCS')).toBeInTheDocument();
     expect(screen.getByText(/Ngày lập: 15\/09\/2025/i)).toBeInTheDocument();
   });
 
@@ -450,6 +456,56 @@ describe('SeatingPrintLayout Component', () => {
     expect(screen.queryByText('LT')).not.toBeInTheDocument();
   });
 
+  it('hỗ trợ tùy chọn vị trí huy hiệu chức vụ: dưới tên học sinh (chính giữa) hoặc góc trên bên phải', () => {
+    // 1. Mặc định hoặc roleBadgePosition = 'below_name': Huy hiệu nằm dưới tên học sinh, không dùng absolute góc trên
+    const { rerender } = render(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          showRoleBadges: true,
+          roleBadgePosition: 'below_name',
+        }}
+      />
+    );
+
+    const ltBadge = screen.getByText('LT');
+    expect(ltBadge).toBeInTheDocument();
+    const badgeWrapper = ltBadge.closest('[data-role-badge="true"]');
+    expect(badgeWrapper).toBeInTheDocument();
+    expect(badgeWrapper).not.toHaveClass('absolute');
+    expect(badgeWrapper).toHaveClass('justify-center');
+
+    // 2. Khi chọn roleBadgePosition = 'top_right': Huy hiệu nằm ở góc trên bên phải (absolute)
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          showRoleBadges: true,
+          roleBadgePosition: 'top_right',
+        }}
+      />
+    );
+
+    const trBadgeWrapper = screen.getByText('LT').closest('[data-role-badge="true"]');
+    expect(trBadgeWrapper).toHaveClass('absolute');
+    expect(trBadgeWrapper).toHaveClass('top-0.5');
+    expect(trBadgeWrapper).toHaveClass('right-0.5');
+  });
+
   it('hỗ trợ đánh số bàn ngược lại từ Bảng lớp học (reverseDeskNumbering)', () => {
     // Mặc định (reverseDeskNumbering !== false): Bàn gần Bảng nhất (hàng cuối rIdx = 5) được đánh số BÀN 1 và H1
     const { rerender } = render(
@@ -493,4 +549,274 @@ describe('SeatingPrintLayout Component', () => {
     expect(screen.getAllByText('BÀN 1').length).toBe(mockAisles.length);
     expect(screen.getAllByText('BÀN 6').length).toBe(mockAisles.length);
   });
+
+  it('hỗ trợ tùy chọn định dạng tiêu đề Dãy / Tổ linh hoạt: DÃY TỔ, CHỈ DÃY và CHỈ TỔ', () => {
+    const realAisles = [
+      { name: 'TỔ 4', pairIndex: 0, cols: [0, 1], subTitle: '(Cửa sổ)' },
+      { name: 'TỔ 3', pairIndex: 1, cols: [2, 3], subTitle: '(Giữa trái)' },
+      { name: 'TỔ 2', pairIndex: 2, cols: [4, 5], subTitle: '(Giữa phải)' },
+      { name: 'TỔ 1', pairIndex: 3, cols: [6, 7], subTitle: '(Hành lang)' },
+    ];
+
+    // 1. Chế độ day_only (Ẩn chữ "TỔ", chỉ giữ chữ "DÃY")
+    const { rerender } = render(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={realAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          aisleHeaderFormat: 'day_only',
+        }}
+      />
+    );
+
+    expect(screen.getByText('DÃY 4')).toBeInTheDocument();
+    expect(screen.getByText('DÃY 3')).toBeInTheDocument();
+    expect(screen.getByText('DÃY 2')).toBeInTheDocument();
+    expect(screen.getByText('DÃY 1')).toBeInTheDocument();
+    expect(screen.queryByText('DÃY TỔ 1')).not.toBeInTheDocument();
+
+    // 2. Chế độ day_to (Kết hợp Dãy & Tổ)
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={realAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          aisleHeaderFormat: 'day_to',
+        }}
+      />
+    );
+
+    expect(screen.getByText('DÃY TỔ 4')).toBeInTheDocument();
+    expect(screen.getByText('DÃY TỔ 3')).toBeInTheDocument();
+    expect(screen.getByText('DÃY TỔ 2')).toBeInTheDocument();
+    expect(screen.getByText('DÃY TỔ 1')).toBeInTheDocument();
+
+    // 3. Chế độ to_only (Ẩn chữ "DÃY", chỉ giữ chữ "TỔ")
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={realAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          aisleHeaderFormat: 'to_only',
+        }}
+      />
+    );
+
+    expect(screen.getByText('TỔ 4')).toBeInTheDocument();
+    expect(screen.getByText('TỔ 3')).toBeInTheDocument();
+    expect(screen.getByText('TỔ 2')).toBeInTheDocument();
+    expect(screen.getByText('TỔ 1')).toBeInTheDocument();
+  });
+
+  it('hỗ trợ các chế độ thứ tự Dãy: theo cửa (trái/phải), trái->phải, phải->trái và tùy chọn thủ công', () => {
+    const realAisles = [
+      { name: 'TỔ 1', pairIndex: 0, cols: [0, 1], subTitle: '' },
+      { name: 'TỔ 2', pairIndex: 1, cols: [2, 3], subTitle: '' },
+      { name: 'TỔ 3', pairIndex: 2, cols: [4, 5], subTitle: '' },
+      { name: 'TỔ 4', pairIndex: 3, cols: [6, 7], subTitle: '' },
+    ];
+
+    // 1. Chế độ theo cửa bên phải: Dãy 1 ở bên phải (cột cuối cùng) -> Cột 0 là Dãy 4, Cột 3 là Dãy 1
+    const { rerender } = render(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={realAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          aisleNumberingMode: 'auto_door',
+          doorPosition: 'right',
+          aisleHeaderFormat: 'day_only',
+        }}
+      />
+    );
+
+    // Cột 0 (trái nhất) -> DÃY 4, Cột 3 (phải nhất gần cửa) -> DÃY 1
+    const dayElements = screen.getAllByText(/^DÃY [1-4]$/);
+    expect(dayElements).toHaveLength(4);
+    expect(dayElements.map((el) => el.textContent)).toEqual(['DÃY 4', 'DÃY 3', 'DÃY 2', 'DÃY 1']);
+
+    // 2. Chế độ theo cửa bên trái: Dãy 1 ở bên trái (cột đầu tiên gần cửa) -> Cột 0 là Dãy 1, Cột 3 là Dãy 4
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={realAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          aisleNumberingMode: 'auto_door',
+          doorPosition: 'left',
+          aisleHeaderFormat: 'day_only',
+        }}
+      />
+    );
+
+    const leftDoorElements = screen.getAllByText(/^DÃY [1-4]$/);
+    expect(leftDoorElements.map((el) => el.textContent)).toEqual(['DÃY 1', 'DÃY 2', 'DÃY 3', 'DÃY 4']);
+
+    // 3. Chế độ Cố định Trái sang Phải (1 -> 4) bất kể cửa ở đâu
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={realAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          aisleNumberingMode: 'left_to_right',
+          doorPosition: 'right',
+          aisleHeaderFormat: 'day_only',
+        }}
+      />
+    );
+
+    const l2rElements = screen.getAllByText(/^DÃY [1-4]$/);
+    expect(l2rElements.map((el) => el.textContent)).toEqual(['DÃY 1', 'DÃY 2', 'DÃY 3', 'DÃY 4']);
+
+    // 4. Chế độ Tùy chọn số cho từng cột
+    rerender(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={realAisles}
+        assignmentGrid={mockAssignmentGrid}
+        customHeader={{
+          aisleNumberingMode: 'custom',
+          customAisleNumbers: { 0: 2, 1: 4, 2: 1, 3: 3 },
+          aisleHeaderFormat: 'day_only',
+        }}
+      />
+    );
+
+    const customElements = screen.getAllByText(/^DÃY [1-4]$/);
+    expect(customElements.map((el) => el.textContent)).toEqual(['DÃY 2', 'DÃY 4', 'DÃY 1', 'DÃY 3']);
+  });
+
+  it('hiển thị trang trọng cả 2 Phó học tập (PHT) trực tiếp trên thẻ bàn học và loại bỏ hoàn toàn dải Ban Cán Sự chiếm diện tích', () => {
+    const gridWith2PHT = new Map<string, SeatAssignmentWithStudent>();
+    // Lớp trưởng
+    gridWith2PHT.set('0_6', {
+      id: 'seat-lt',
+      layoutId: 'layout-1',
+      studentId: 'student-lt',
+      rowIndex: 0,
+      colIndex: 6,
+      isHidden: false,
+      student: {
+        id: 'student-lt',
+        classId: 'class-6a6',
+        fullName: 'Phan Minh Khang',
+        gender: 'Nam',
+        classRole: 'Lớp trưởng',
+        points: 100,
+        stars: 5,
+        groupName: 'Tổ 4',
+        groupColorClass: 'bg-amber-500',
+      },
+    });
+    // PHT 1: Nguyễn Thị Ánh Viên
+    gridWith2PHT.set('0_7', {
+      id: 'seat-pht1',
+      layoutId: 'layout-1',
+      studentId: 'student-pht1',
+      rowIndex: 0,
+      colIndex: 7,
+      isHidden: false,
+      student: {
+        id: 'student-pht1',
+        classId: 'class-6a6',
+        fullName: 'Nguyễn Thị Ánh Viên',
+        gender: 'Nữ',
+        classRole: 'Lớp phó học tập',
+        points: 95,
+        stars: 4,
+        groupName: 'Tổ 4',
+        groupColorClass: 'bg-amber-500',
+      },
+    });
+    // PHT 2: Lê Hoàng Long
+    gridWith2PHT.set('1_6', {
+      id: 'seat-pht2',
+      layoutId: 'layout-1',
+      studentId: 'student-pht2',
+      rowIndex: 1,
+      colIndex: 6,
+      isHidden: false,
+      student: {
+        id: 'student-pht2',
+        classId: 'class-6a6',
+        fullName: 'Lê Hoàng Long',
+        gender: 'Nam',
+        classRole: 'PHT',
+        points: 92,
+        stars: 4,
+        groupName: 'Tổ 4',
+        groupColorClass: 'bg-amber-500',
+      },
+    });
+
+    render(
+      <SeatingPrintLayout
+        schoolName="TRƯỜNG THCS TÂN HẢI"
+        className="6A6"
+        isRotationEnabled={false}
+        activeWeekMode="odd"
+        schoolWeekInfo={{ weekNumber: 1, mode: 'odd' }}
+        totalRows={6}
+        aisles={mockAisles}
+        assignmentGrid={gridWith2PHT}
+        customHeader={{
+          showRoleBadges: true,
+        }}
+      />
+    );
+
+    // 1. Cả 2 học sinh PHT đều có huy hiệu PHT gắn trực tiếp trên thẻ bàn học
+    const phtBadges = screen.getAllByText('PHT');
+    expect(phtBadges.length).toBeGreaterThanOrEqual(2);
+
+    // Cả 2 thẻ bàn học của PHT đều mang phong cách xanh dương tri thức (bg-blue-100)
+    phtBadges.forEach((badge) => {
+      expect(badge.parentElement).toHaveClass('bg-blue-100');
+      expect(badge.parentElement).toHaveClass('text-blue-950');
+    });
+
+    // 2. Dải Ban Cán Sự Lớp cũ đã được loại bỏ hoàn toàn để mở rộng diện tích sơ đồ
+    expect(screen.queryByTestId('officer-roster-strip')).not.toBeInTheDocument();
+    expect(screen.queryByText('BAN CÁN SỰ LỚP:')).not.toBeInTheDocument();
+  });
 });
+

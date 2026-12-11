@@ -38,6 +38,51 @@ export const ReportPrintA4View: React.FC<ReportPrintA4ViewProps> = ({ report }) 
     });
   }, [docId, report, user?.fullName, today]);
 
+  const officers = useMemo(() => {
+    const list = report.allStudents || [];
+    const lopTruong = list.find(
+      (s) => s.classRole?.toLowerCase().includes('lớp trưởng') || s.classRole?.toLowerCase() === 'lt'
+    );
+    const phoHocTapList = list.filter((s) => {
+      const r = s.classRole?.toLowerCase() || '';
+      return (
+        (r.includes('học') && (r.includes('phó') || r.includes('pht'))) ||
+        r === 'pht' ||
+        r.startsWith('pht') ||
+        r.includes('học tập')
+      );
+    });
+    const phoLaoDong = list.find((s) => {
+      const r = s.classRole?.toLowerCase() || '';
+      return (r.includes('phó') && (r.includes('lao động') || r.includes('kỷ luật'))) || r === 'plđ';
+    });
+    const phoVanThe = list.find((s) => {
+      const r = s.classRole?.toLowerCase() || '';
+      return (
+        (r.includes('phó') && (r.includes('văn thể') || r.includes('văn nghệ'))) ||
+        r === 'pvt' ||
+        r === 'pvtm'
+      );
+    });
+    const thuQuy = list.find((s) => {
+      const r = s.classRole?.toLowerCase() || '';
+      return r.includes('thủ quỹ') || r === 'tq';
+    });
+
+    const hasOfficers = Boolean(
+      lopTruong || phoHocTapList.length > 0 || phoLaoDong || phoVanThe || thuQuy
+    );
+
+    return {
+      lopTruong,
+      phoHocTapList,
+      phoLaoDong,
+      phoVanThe,
+      thuQuy,
+      hasOfficers,
+    };
+  }, [report.allStudents]);
+
   return (
     <div
       id="report-print-a4-view"
@@ -76,6 +121,61 @@ export const ReportPrintA4View: React.FC<ReportPrintA4ViewProps> = ({ report }) 
           {report.teacherName})
         </p>
       </div>
+
+      {/* 2.5. Ban Cán Sự Tự Quản Lớp Học */}
+      {officers.hasOfficers && (
+        <div className="border border-slate-800 p-2.5 mb-5 bg-slate-50/40">
+          <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-slate-300">
+            <p className="font-bold uppercase text-[10.5px] text-slate-900 flex items-center gap-1.5">
+              <span>🏛️</span>
+              <span>ĐỘI NGŨ BAN CÁN SỰ TỰ QUẢN LỚP HỌC</span>
+            </p>
+            <span className="text-[9.5px] italic text-slate-600 font-medium">Hạt nhân nòng cốt chỉ đạo thi đua & học tập</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10.5px]">
+            {officers.lopTruong && (
+              <div className="flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded text-[9.5px] font-black bg-amber-100 text-amber-950 border border-amber-400">
+                  👑 Lớp Trưởng:
+                </span>
+                <span className="font-bold text-slate-900">{officers.lopTruong.fullName}</span>
+              </div>
+            )}
+            {officers.phoHocTapList.map((pht, index) => (
+              <div key={pht.studentId} className="flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded text-[9.5px] font-black bg-blue-100 text-blue-950 border border-blue-400 shadow-2xs">
+                  📘 Phó Học Tập {officers.phoHocTapList.length > 1 ? `(${index + 1})` : ''}:
+                </span>
+                <span className="font-bold text-slate-900">{pht.fullName}</span>
+              </div>
+            ))}
+            {officers.phoLaoDong && (
+              <div className="flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded text-[9.5px] font-black bg-teal-100 text-teal-950 border border-teal-400">
+                  🧹 Phó Lao Động:
+                </span>
+                <span className="font-bold text-slate-900">{officers.phoLaoDong.fullName}</span>
+              </div>
+            )}
+            {officers.phoVanThe && (
+              <div className="flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded text-[9.5px] font-black bg-pink-100 text-pink-950 border border-pink-400">
+                  🎨 Phó Văn Thể:
+                </span>
+                <span className="font-bold text-slate-900">{officers.phoVanThe.fullName}</span>
+              </div>
+            )}
+            {officers.thuQuy && (
+              <div className="flex items-center gap-1.5">
+                <span className="px-1.5 py-0.5 rounded text-[9.5px] font-black bg-emerald-100 text-emerald-950 border border-emerald-400">
+                  💰 Thủ Quỹ:
+                </span>
+                <span className="font-bold text-slate-900">{officers.thuQuy.fullName}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 3. Tóm tắt chỉ số chung */}
       <div className="border border-slate-800 p-3.5 mb-6 bg-slate-50/40">

@@ -139,9 +139,9 @@ describe('dashboardService.getDashboardData', () => {
 
     const result = await dashboardService.getDashboardData('66666666-6666-6666-6666-666666666666');
 
-    expect(result.totalStudents).toBe(47);
-    expect(result.maleCount).toBe(26);
+    expect(result.totalStudents).toBe(46);
+    expect(result.maleCount).toBe(25);
     expect(result.femaleCount).toBe(21);
-    expect(result.boardingCount).toBe(47);
+    expect(result.boardingCount).toBe(0);
   });
 });

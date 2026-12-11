@@ -43,7 +43,7 @@ describe('attendanceService Unit Tests', () => {
     vi.clearAllMocks();
   });
 
-  it('tự động khởi tạo phiên điểm danh và nạp đầy đủ 47 học sinh thật của lớp 6A6', async () => {
+  it('tự động khởi tạo phiên điểm danh và nạp đầy đủ 46 học sinh thật của lớp 6A6', async () => {
     const session = await attendanceService.getOrCreateSession(CLASS_6A6_ID, '2026-09-13', 'morning');
     expect(session).toBeDefined();
     expect(session.classId).toBe(CLASS_6A6_ID);
@@ -51,7 +51,7 @@ describe('attendanceService Unit Tests', () => {
     expect(session.sessionType).toBe('morning');
 
     const records = await attendanceService.getSessionRecords(session.id, CLASS_6A6_ID);
-    expect(records.length).toBe(47);
+    expect(records.length).toBe(46);
 
     // Học sinh là Lê Ngọc Anh (Lớp trưởng) thuộc Tổ 1
     const lopTruong = records.find((r) => r.classRole?.includes('Lớp trưởng'));
@@ -156,10 +156,10 @@ describe('attendanceService Unit Tests', () => {
     expect(undoneStudent?.note).toBe('Sốt xuất huyết');
   }, 15000);
 
-  it('tạo báo cáo chuyên cần tháng tổng hợp đầy đủ 47 học sinh', async () => {
+  it('tạo báo cáo chuyên cần tháng tổng hợp đầy đủ 46 học sinh', async () => {
     const report = await attendanceService.getMonthlyAttendanceReport(CLASS_6A6_ID, 2026, 9);
-    expect(report.totalStudents).toBe(47);
-    expect(report.studentSummaries.length).toBe(47);
+    expect(report.totalStudents).toBe(46);
+    expect(report.studentSummaries.length).toBe(46);
     expect(report.groupStats.length).toBe(4);
   });
 
@@ -175,19 +175,19 @@ describe('attendanceService Unit Tests', () => {
       await attendanceService.updateRecordStatus(afternoonRecs[0].id, 'excused_absence', 'Xin về sớm buổi chiều');
       await attendanceService.updateRecordStatus(afternoonRecs[1].id, 'excused_absence', 'Sốt đi khám chiều');
 
-      // Khi truy vấn Tiết 2 (buổi sáng): Vắng = 0, HD = 47, Buổi Sáng
+      // Khi truy vấn Tiết 2 (buổi sáng): Vắng = 0, HD = 46, Buổi Sáng
       const morningStats = await attendanceService.getTodayClassAttendanceStats(CLASS_6A6_ID, '2026-09-15', 2);
       expect(morningStats.sessionName).toBe('Sáng');
-      expect(morningStats.total).toBe(47);
+      expect(morningStats.total).toBe(46);
       expect(morningStats.absent).toBe(0);
-      expect(morningStats.present).toBe(47);
+      expect(morningStats.present).toBe(46);
 
-      // Khi sang Tiết 6 (buổi chiều): Tự động đồng bộ số liệu riêng của chiều: Vắng = 2, HD = 45, Buổi Chiều
+      // Khi sang Tiết 6 (buổi chiều): Tự động đồng bộ số liệu riêng của chiều: Vắng = 2, HD = 44, Buổi Chiều
       const afternoonStats = await attendanceService.getTodayClassAttendanceStats(CLASS_6A6_ID, '2026-09-15', 6);
       expect(afternoonStats.sessionName).toBe('Chiều');
-      expect(afternoonStats.total).toBe(47);
+      expect(afternoonStats.total).toBe(46);
       expect(afternoonStats.absent).toBe(2);
-      expect(afternoonStats.present).toBe(45);
+      expect(afternoonStats.present).toBe(44);
       expect(afternoonStats.absentStudents.length).toBe(2);
       expect(afternoonStats.absentStudents[0].name).toBe(afternoonRecs[0].studentName);
     });
@@ -202,18 +202,18 @@ describe('attendanceService Unit Tests', () => {
       // Ở Tiết 1, 2, 3: Học sinh vẫn đang có mặt (Vắng = 0)
       const period3Stats = await attendanceService.getTodayClassAttendanceStats(CLASS_6A6_ID, '2026-09-16', 3);
       expect(period3Stats.absent).toBe(0);
-      expect(period3Stats.present).toBe(47);
+      expect(period3Stats.present).toBe(46);
 
-      // Khi đến Tiết 4 trở đi: Số liệu tự động cập nhật khớp theo đúng sĩ số riêng của tiết đó (Vắng = 1, HD = 46)
+      // Khi đến Tiết 4 trở đi: Số liệu tự động cập nhật khớp theo đúng sĩ số riêng của tiết đó (Vắng = 1, HD = 45)
       const period4Stats = await attendanceService.getTodayClassAttendanceStats(CLASS_6A6_ID, '2026-09-16', 4);
       expect(period4Stats.absent).toBe(1);
-      expect(period4Stats.present).toBe(46);
+      expect(period4Stats.present).toBe(45);
       expect(period4Stats.absentStudents.some((s) => s.name === recs[2].studentName)).toBe(true);
 
       // Khi sang Tiết 5: Học sinh vẫn vắng
       const period5Stats = await attendanceService.getTodayClassAttendanceStats(CLASS_6A6_ID, '2026-09-16', 5);
       expect(period5Stats.absent).toBe(1);
-      expect(period5Stats.present).toBe(46);
+      expect(period5Stats.present).toBe(45);
     });
   });
 });

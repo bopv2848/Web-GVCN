@@ -1,9 +1,14 @@
 import React from 'react';
 import { DeskCell } from './DeskCell';
-import { Classroom3DScene } from './Classroom3DScene';
 import { ClassroomFrontElements2D } from './ClassroomFrontElements2D';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
+
+// Tối ưu Code-Splitting: Tải động mô hình 3D khi người dùng thực sự mở chế độ 3D
+const Classroom3DScene = React.lazy(() =>
+  import('./Classroom3DScene').then((m) => ({ default: m.Classroom3DScene }))
+);
 import { getDeskSupplies } from '../utils/seatingSuppliesUtils';
+import { resolveAisleTitle } from '../utils/seatingAisleUtils';
 import { SeatingPrintLayout, type AisleInfo, type SeatingPrintCustomHeader } from './SeatingPrintLayout';
 import type {
   SeatAssignmentWithStudent,
@@ -25,6 +30,7 @@ interface SeatingGridProps {
   totalRows: number;
   aisles: AisleInfo[];
   assignmentGrid: Map<string, SeatAssignmentWithStudent>;
+  assignmentGrid2D?: Map<string, SeatAssignmentWithStudent>;
   medicalAnalysis: SeatingMedicalAnalysis;
   clusterDeskKeys: Set<string>;
   sickReasonMap: Map<string, string>;
@@ -64,6 +70,7 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
   totalRows,
   aisles,
   assignmentGrid,
+  assignmentGrid2D,
   medicalAnalysis,
   clusterDeskKeys,
   sickReasonMap,
@@ -113,7 +120,7 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
         schoolWeekInfo={schoolWeekInfo}
         totalRows={totalRows}
         aisles={aisles}
-        assignmentGrid={assignmentGrid}
+        assignmentGrid={assignmentGrid2D || assignmentGrid}
         elementsConfig={elementsConfig}
         customHeader={customHeader}
         totalStudentsCount={totalStudentsCount}
@@ -130,34 +137,51 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
                 zoom: zoomLevel / 100,
               }}
             >
-              <Classroom3DScene
-                schoolName={schoolName}
-                className={className}
-                totalRows={totalRows}
-                aisles={aisles}
-                assignmentGrid={assignmentGrid}
-                medicalAnalysis={medicalAnalysis}
-                clusterDeskKeys={clusterDeskKeys}
-                sickReasonMap={sickReasonMap}
-                isMedicalMode={isMedicalMode}
-                selectedSourceSeat={selectedSourceSeat}
-                draggedSeat={draggedSeat}
-                dragOverPos={dragOverPos}
-                elementsConfig={elementsConfig}
-                onUpdateElementsConfig={onUpdateElementsConfig}
-                onDragStart={onDragStart}
-                onDragOver={onDragOver}
-                onDragLeave={onDragLeave}
-                onDrop={onDrop}
-                onSeatClick={onSeatClick}
-                classId={classId}
-                highlightedSeatKey={highlightedSeatKey}
-                winnerSeatKey={winnerSeatKey}
-                onResetView={onResetView}
-                zoomLevel={zoomLevel}
-                isLargeTextMode={isLargeTextMode}
-                isFullscreen={isFullscreen}
-              />
+              <React.Suspense
+                fallback={
+                  <div className="flex flex-col items-center justify-center min-h-[460px] bg-white rounded-3xl border border-slate-200/80 p-8 shadow-xs text-center">
+                    <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center text-2xl mb-4 animate-bounce">
+                      🏫
+                    </div>
+                    <LoadingSpinner size="lg" />
+                    <p className="mt-4 text-base font-bold text-slate-800">
+                      Đang tải không gian phòng học 3D...
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500 max-w-sm">
+                      Đang khởi tạo phối cảnh 3D trực quan, bố cục bàn ghế và vị trí học sinh
+                    </p>
+                  </div>
+                }
+              >
+                <Classroom3DScene
+                  schoolName={schoolName}
+                  className={className}
+                  totalRows={totalRows}
+                  aisles={aisles}
+                  assignmentGrid={assignmentGrid}
+                  medicalAnalysis={medicalAnalysis}
+                  clusterDeskKeys={clusterDeskKeys}
+                  sickReasonMap={sickReasonMap}
+                  isMedicalMode={isMedicalMode}
+                  selectedSourceSeat={selectedSourceSeat}
+                  draggedSeat={draggedSeat}
+                  dragOverPos={dragOverPos}
+                  elementsConfig={elementsConfig}
+                  onUpdateElementsConfig={onUpdateElementsConfig}
+                  onDragStart={onDragStart}
+                  onDragOver={onDragOver}
+                  onDragLeave={onDragLeave}
+                  onDrop={onDrop}
+                  onSeatClick={onSeatClick}
+                  classId={classId}
+                  highlightedSeatKey={highlightedSeatKey}
+                  winnerSeatKey={winnerSeatKey}
+                  onResetView={onResetView}
+                  zoomLevel={zoomLevel}
+                  isLargeTextMode={isLargeTextMode}
+                  isFullscreen={isFullscreen}
+                />
+              </React.Suspense>
             </div>
           </div>
         ) : (
@@ -194,7 +218,7 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
           aisles.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2 lg:grid-cols-4'
         } ${isFullscreen ? 'gap-2.5 sm:gap-3' : 'gap-2.5 sm:gap-3.5 md:gap-4'} min-w-[760px]`}
       >
-        {aisles.map((aisle) => (
+        {aisles.map((aisle, aisleIdx) => (
           <div
             key={aisle.name}
             className={`${
@@ -204,7 +228,14 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
             {/* Header Dãy / Tổ */}
             <div className={`text-center ${isFullscreen ? 'pb-1.5' : 'pb-2.5'} border-b-2 border-slate-300`}>
               <h4 className={`font-black uppercase tracking-wide text-slate-900 ${isFullscreen ? 'text-sm' : 'text-sm md:text-base'}`}>
-                DÃY {aisle.name}
+                {resolveAisleTitle(aisle.name, {
+                  aisleIndex: aisleIdx,
+                  totalAisles: aisles.length,
+                  format: customHeader?.aisleHeaderFormat,
+                  numberingMode: customHeader?.aisleNumberingMode,
+                  doorPosition: customHeader?.doorPosition || elementsConfig?.doorPosition || 'right',
+                  customAisleNumbers: customHeader?.customAisleNumbers,
+                })}
               </h4>
             </div>
 

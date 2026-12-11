@@ -47,7 +47,7 @@ describe('ClassroomFrontElements Component', () => {
     expect(screen.queryByTitle('Dời Bàn Giáo Viên sang bên Phải')).not.toBeInTheDocument();
   });
 
-  it('hiển thị Cửa Ra Vào Mũi Tên như sơ đồ 2D, hỗ trợ click xoay góc hoặc nút xoay và loại bỏ thanh công cụ nút bấm thừa', () => {
+  it('hiển thị Cửa Ra Vào Mũi Tên như sơ đồ 2D, đã loại bỏ nút xoay thừa và thanh công cụ nút bấm cũ', () => {
     render(
       <ClassroomFrontElements
         config={defaultConfig}
@@ -57,12 +57,8 @@ describe('ClassroomFrontElements Component', () => {
     );
 
     expect(screen.getByText('Cửa ra vào')).toBeInTheDocument();
-    const rotateBtn = screen.getByLabelText('Xoay hướng mũi tên');
-    expect(rotateBtn).toBeInTheDocument();
-
-    // Bấm vào nút xoay hoặc mũi tên để đổi hướng (Trái ↔ Phải)
-    fireEvent.click(rotateBtn);
-    expect(mockUpdateConfig).toHaveBeenCalledWith({ doorAngle: 0 });
+    // Nút xoay 🔄 đã được loại bỏ theo yêu cầu
+    expect(screen.queryByLabelText('Xoay hướng mũi tên')).not.toBeInTheDocument();
 
     // Xác nhận không còn thanh công cụ nút bấm thừa dưới Cửa Ra Vào
     expect(screen.queryByRole('button', { name: /Qua Trái/i })).not.toBeInTheDocument();

@@ -249,6 +249,56 @@ export const seatingService = {
   },
 
   /**
+   * Lấy danh sách phân công chỗ ngồi độc lập của Sơ đồ 3D từ Supabase Cloud
+   */
+  async getSeatAssignments3DWithStudents(
+    layoutId: string,
+    classId: string
+  ): Promise<SeatAssignmentWithStudent[]> {
+    if (sandboxService.isSandboxActive()) {
+      return [];
+    }
+    try {
+      const students = await studentService.getStudents(classId);
+      if (students.length === 0) {
+        return [];
+      }
+      const studentMap = new Map<string, Student>(students.map((s) => [s.id, s]));
+
+      const { data: assignments, error: assignError } = await supabase
+        .from('seating_assignments_3d')
+        .select('*')
+        .eq('layout_id', layoutId);
+
+      if (assignError) {
+        // Nếu bảng chưa tạo trên Supabase hoặc lỗi mạng, log warning và trả về rỗng để hook fallback về LocalStorage
+        console.warn('Truy vấn seating_assignments_3d từ Supabase (fallback về local nếu bảng chưa tạo):', assignError.message);
+        return [];
+      }
+
+      if (!assignments || assignments.length === 0) {
+        return [];
+      }
+
+      const validAssignments = assignments.filter((a) => studentMap.has(a.student_id));
+
+      return validAssignments.map((a) => ({
+        id: a.id,
+        layoutId: a.layout_id,
+        studentId: a.student_id,
+        rowIndex: a.row_index,
+        colIndex: a.col_index,
+        isHidden: a.is_hidden,
+        createdAt: a.created_at,
+        student: studentMap.get(a.student_id),
+      }));
+    } catch (err) {
+      console.warn('Lỗi trong getSeatAssignments3DWithStudents:', err);
+      return [];
+    }
+  },
+
+  /**
    * Tự động khởi tạo xếp chỗ ngồi cho 47 học sinh theo 4 Tổ (nếu chưa có)
    * Phân bổ:
    * - Tổ 4: Cột 0, 1 (Dãy 1)
@@ -536,13 +586,61 @@ export const seatingService = {
   },
 
   /**
-   * Xóa sạch toàn bộ phân công chỗ ngồi của lớp để làm mới sơ đồ bàn học
+   * Lưu toàn bộ danh sách phân công chỗ ngồi 3D lên Supabase Cloud (seating_assignments_3d)
+   */
+  async saveAllAssignments3D(
+    layoutId: string,
+    assignments: SeatAssignmentWithStudent[]
+  ): Promise<void> {
+    if (sandboxService.isSandboxActive()) {
+      return;
+    }
+
+    try {
+      const { error: delError } = await supabase
+        .from('seating_assignments_3d')
+        .delete()
+        .eq('layout_id', layoutId);
+
+      if (delError) {
+        console.warn('Lỗi dọn dẹp phân công 3D cũ (có thể chưa chạy SQL tạo bảng):', delError.message);
+        return;
+      }
+
+      if (assignments.length === 0) {
+        return;
+      }
+
+      const rowsToInsert = assignments.map((a) => ({
+        layout_id: layoutId,
+        student_id: a.studentId,
+        row_index: a.rowIndex,
+        col_index: a.colIndex,
+        is_hidden: a.isHidden || false,
+      }));
+
+      const { error: insError } = await supabase
+        .from('seating_assignments_3d')
+        .insert(rowsToInsert);
+
+      if (insError) {
+        console.warn('Lỗi chèn phân công 3D lên Supabase:', insError.message);
+      }
+    } catch (err) {
+      console.warn('Lỗi lưu sơ đồ 3D lên Supabase Cloud:', err);
+    }
+  },
+
+  /**
+   * Xóa sạch toàn bộ phân công chỗ ngồi của lớp (cả 2D và 3D) để làm mới sơ đồ bàn học
    * (Tự động kích hoạt khi danh sách học sinh bị xóa sạch hoặc GVCN muốn đặt lại sơ đồ trống)
    */
   async clearClassAssignments(classId: string, layoutId?: string): Promise<void> {
     const seatingCacheKey = `seating_assignments_${classId}`;
+    const seating3dCacheKey = `seating_assignments_3d_${classId}`;
     try {
       localStorage.removeItem(seatingCacheKey);
+      localStorage.removeItem(seating3dCacheKey);
     } catch {
       // ignore
     }
@@ -562,6 +660,12 @@ export const seatingService = {
           .delete()
           .eq('layout_id', layoutId);
         if (error) console.warn('Lỗi xóa seat_assignments theo layoutId:', error.message);
+
+        const { error: error3d } = await supabase
+          .from('seating_assignments_3d')
+          .delete()
+          .eq('layout_id', layoutId);
+        if (error3d) console.warn('Lỗi xóa seating_assignments_3d theo layoutId:', error3d.message);
       } else {
         const { data: layouts, error: layoutError } = await supabase
           .from('seat_layouts')
@@ -575,6 +679,12 @@ export const seatingService = {
             .delete()
             .in('layout_id', layoutIds);
           if (error) console.warn('Lỗi xóa seat_assignments theo classId:', error.message);
+
+          const { error: error3d } = await supabase
+            .from('seating_assignments_3d')
+            .delete()
+            .in('layout_id', layoutIds);
+          if (error3d) console.warn('Lỗi xóa seating_assignments_3d theo classId:', error3d.message);
         }
       }
     } catch (err) {

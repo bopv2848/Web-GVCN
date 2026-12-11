@@ -8,8 +8,13 @@ import { ReverseTransactionModal } from '../components/ReverseTransactionModal';
 import type { PointCategory, PointTransaction } from '../../../types/points';
 import type { Student, Group } from '../../../types/student';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
+import { showToast } from '../../../services/feedbackService';
 import { cn } from '../../../utils/cn';
 import { playPointsChime, playUndoChime } from '../../../utils/soundNotification';
+import {
+  getAcademicWeekInfo,
+  formatTransactionAcademicTime,
+} from '../../../utils/academicWeekUtils';
 
 export const PointsPage: React.FC = () => {
   const { currentClass, user } = useAuth();
@@ -47,11 +52,51 @@ export const PointsPage: React.FC = () => {
   });
 
   // Bộ lọc lịch sử sổ cái
+  const currentAcademicWeek = useMemo(() => getAcademicWeekInfo(new Date()), []);
   const [filterWeek, setFilterWeek] = useState<'all' | 'this_week' | 'last_week' | 'today'>('this_week');
+  const [filterDay, setFilterDay] = useState<'all' | '2' | '3' | '4' | '5' | '6'>('all');
+  const [filterSpecificWeek, setFilterSpecificWeek] = useState<string>('all');
   const [filterGroup, setFilterGroup] = useState<string>('all');
   const [filterType, setFilterType] = useState<'all' | 'add' | 'subtract' | 'reversal'>('all');
   const [filterCreator, setFilterCreator] = useState<'all' | 'bancansu' | 'gvcn'>('all');
   const [searchKeyword, setSearchKeyword] = useState<string>('');
+
+  // Chế độ lọc Bảng Xếp Hạng 4 Tổ: Xem điểm Tuần này vs Cả học kỳ
+  const [leaderboardPeriod, setLeaderboardPeriod] = useState<'week' | 'all'>('week');
+
+  const activeWeekNumber = useMemo(() => {
+    if (filterSpecificWeek !== 'all') {
+      return Number(filterSpecificWeek);
+    }
+    return currentAcademicWeek.weekNumber;
+  }, [filterSpecificWeek, currentAcademicWeek]);
+
+  const leaderboardPeriodRef = useRef(leaderboardPeriod);
+  useEffect(() => {
+    leaderboardPeriodRef.current = leaderboardPeriod;
+  }, [leaderboardPeriod]);
+
+  const activeWeekNumberRef = useRef(activeWeekNumber);
+  useEffect(() => {
+    activeWeekNumberRef.current = activeWeekNumber;
+  }, [activeWeekNumber]);
+
+  const loadGroupSummaries = useCallback(async () => {
+    try {
+      const filter =
+        leaderboardPeriodRef.current === 'week'
+          ? { period: 'week' as const, weekNumber: activeWeekNumberRef.current }
+          : { period: 'all' as const };
+      const sumData = await pointsService.getGroupPointsSummary(classId, filter);
+      setGroupSummaries(sumData);
+    } catch (err) {
+      console.warn('Lỗi tải tổng hợp điểm tổ:', err);
+    }
+  }, [classId]);
+
+  useEffect(() => {
+    loadGroupSummaries();
+  }, [leaderboardPeriod, activeWeekNumber, loadGroupSummaries]);
 
   // Nhận diện giao dịch do Ban Cán Sự hay GVCN chấm
   const isBcsTransaction = useCallback((tx: PointTransaction) => {
@@ -120,7 +165,12 @@ export const PointsPage: React.FC = () => {
     setIsLoading(true);
     try {
       const [sumData, txData, catData, stdData, grpData, profMap] = await Promise.all([
-        pointsService.getGroupPointsSummary(classId),
+        pointsService.getGroupPointsSummary(
+          classId,
+          leaderboardPeriodRef.current === 'week'
+            ? { period: 'week', weekNumber: activeWeekNumberRef.current }
+            : { period: 'all' }
+        ),
         pointsService.getRecentTransactions(classId, 100),
         pointsService.getCategories(classId),
         studentService.getStudents(classId),
@@ -180,8 +230,7 @@ export const PointsPage: React.FC = () => {
           setTransactions((prev) => [newTx, ...prev.filter((t) => t.id !== newTx.id)]);
 
           // Cập nhật lại bảng xếp hạng 4 Tổ tức thì
-          const updatedSummaries = await pointsService.getGroupPointsSummary(classId);
-          setGroupSummaries(updatedSummaries);
+          await loadGroupSummaries();
 
           // Phân biệt giao dịch hoàn tác hay giao dịch chấm điểm mới
           const isReversalTx = Boolean(newRow.reversal_of_id) || (newRow.reason || '').includes('[HOÀN TÁC]');
@@ -225,8 +274,7 @@ export const PointsPage: React.FC = () => {
 
           setTransactions((prev) => prev.filter((t) => t.id !== deletedId));
 
-          const updatedSummaries = await pointsService.getGroupPointsSummary(classId);
-          setGroupSummaries(updatedSummaries);
+          await loadGroupSummaries();
 
           playUndoChime();
           setRealtimeNotification({
@@ -257,7 +305,7 @@ export const PointsPage: React.FC = () => {
       if (highlightTimeoutRef.current) clearTimeout(highlightTimeoutRef.current);
       if (notificationTimeoutRef.current) clearTimeout(notificationTimeoutRef.current);
     };
-  }, [classId]);
+  }, [classId, loadGroupSummaries]);
 
   // Xác định khoảng thời gian theo bộ lọc tuần
   const getFilterDateRange = useCallback((filter: 'all' | 'this_week' | 'last_week' | 'today') => {
@@ -290,6 +338,23 @@ export const PointsPage: React.FC = () => {
       if (range) {
         const txDate = new Date(tx.occurredAt);
         if (txDate < range.start || txDate > range.end) {
+          return false;
+        }
+      }
+
+      // 1.1. Lọc theo Tuần học cụ thể
+      if (filterSpecificWeek !== 'all') {
+        const txWeek = getAcademicWeekInfo(new Date(tx.occurredAt)).weekNumber;
+        if (txWeek !== Number(filterSpecificWeek)) {
+          return false;
+        }
+      }
+
+      // 1.2. Lọc theo Thứ trong tuần (Thứ 2 đến Thứ 6)
+      if (filterDay !== 'all') {
+        const txDay = new Date(tx.occurredAt).getDay(); // 0: CN, 1: T2, 2: T3, 3: T4, 4: T5, 5: T6, 6: T7
+        const dayTarget = Number(filterDay); // 2 -> Thứ 2 (day 1), ..., 6 -> Thứ 6 (day 5)
+        if (txDay !== dayTarget - 1) {
           return false;
         }
       }
@@ -334,6 +399,8 @@ export const PointsPage: React.FC = () => {
   }, [
     transactions,
     filterWeek,
+    filterDay,
+    filterSpecificWeek,
     filterGroup,
     filterType,
     filterCreator,
@@ -351,6 +418,8 @@ export const PointsPage: React.FC = () => {
 
   const isFilterActive =
     filterWeek !== 'this_week' ||
+    filterDay !== 'all' ||
+    filterSpecificWeek !== 'all' ||
     filterGroup !== 'all' ||
     filterType !== 'all' ||
     filterCreator !== 'all' ||
@@ -365,11 +434,10 @@ export const PointsPage: React.FC = () => {
       const res = await pointsService.reverseTransaction(reversingTx.id, reason);
       if (res) {
         // Cập nhật lại số liệu tức thì
-        const [sumData, txData] = await Promise.all([
-          pointsService.getGroupPointsSummary(classId),
+        const [, txData] = await Promise.all([
+          loadGroupSummaries(),
           pointsService.getRecentTransactions(classId, 100),
         ]);
-        setGroupSummaries(sumData);
         setTransactions(txData);
 
         playUndoChime();
@@ -388,7 +456,7 @@ export const PointsPage: React.FC = () => {
       }
     } catch (err: unknown) {
       const error = err as { message?: string };
-      alert('Lỗi hoàn tác: ' + (error.message || 'Không thể hoàn tác'));
+      showToast('Lỗi hoàn tác: ' + (error.message || 'Không thể hoàn tác'), 'error');
     } finally {
       setIsReversing(false);
     }
@@ -479,12 +547,45 @@ export const PointsPage: React.FC = () => {
 
       {/* Bảng Xếp Hạng Thi Đua 4 Tổ */}
       <div>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-black text-slate-850 uppercase tracking-wider">
-            🏆 Bảng Xếp Hạng Thi Đua 4 Tổ (Tuần Hiện Tại)
-          </h3>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h3 className="text-sm font-black text-slate-850 uppercase tracking-wider flex items-center gap-2">
+              <span>🏆 Bảng Xếp Hạng Thi Đua 4 Tổ</span>
+            </h3>
+
+            {/* Bộ chuyển đổi thời gian: Tuần này / Cả học kỳ */}
+            <div className="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setLeaderboardPeriod('week')}
+                className={cn(
+                  'px-3 py-1 text-xs font-black rounded-lg transition-all flex items-center gap-1.5',
+                  leaderboardPeriod === 'week'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                <span>📅 Xem điểm Tuần {activeWeekNumber}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLeaderboardPeriod('all')}
+                className={cn(
+                  'px-3 py-1 text-xs font-black rounded-lg transition-all flex items-center gap-1.5',
+                  leaderboardPeriod === 'all'
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                )}
+              >
+                <span>🏆 Xem điểm Cả học kỳ</span>
+              </button>
+            </div>
+          </div>
+
           <span className="text-xs font-bold text-slate-400">
-            Tự động cập nhật tức thì
+            {leaderboardPeriod === 'week'
+              ? `Điểm tích lũy trong Tuần ${activeWeekNumber}`
+              : 'Điểm tổng tích lũy toàn bộ học kỳ'}
           </span>
         </div>
 
@@ -555,10 +656,15 @@ export const PointsPage: React.FC = () => {
               ].map((tab) => (
                 <button
                   key={tab.id}
-                  onClick={() => setFilterWeek(tab.id as 'all' | 'this_week' | 'last_week' | 'today')}
+                  onClick={() => {
+                    setFilterWeek(tab.id as 'all' | 'this_week' | 'last_week' | 'today');
+                    if (tab.id !== 'all') {
+                      setFilterSpecificWeek('all');
+                    }
+                  }}
                   className={cn(
                     'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap',
-                    filterWeek === tab.id
+                    filterWeek === tab.id && filterSpecificWeek === 'all'
                       ? 'bg-primary text-white shadow-xs font-black'
                       : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
                   )}
@@ -566,6 +672,31 @@ export const PointsPage: React.FC = () => {
                   {tab.label}
                 </button>
               ))}
+
+              {/* Bộ chọn Tuần học chi tiết */}
+              <select
+                value={filterSpecificWeek}
+                onChange={(e) => {
+                  setFilterSpecificWeek(e.target.value);
+                  if (e.target.value !== 'all') {
+                    setFilterWeek('all');
+                  }
+                }}
+                className={cn(
+                  'px-2.5 py-1.5 rounded-xl border text-xs font-bold shadow-2xs outline-none cursor-pointer',
+                  filterSpecificWeek !== 'all'
+                    ? 'bg-indigo-50 border-indigo-300 text-indigo-900 font-black'
+                    : 'bg-white border-slate-200/80 text-slate-600'
+                )}
+                title="Chọn tuần học cụ thể trong năm học"
+              >
+                <option value="all">📚 Tất cả các tuần</option>
+                {Array.from({ length: 35 }, (_, idx) => idx + 1).map((w) => (
+                  <option key={w} value={w}>
+                    Tuần {w} {w === currentAcademicWeek.weekNumber ? '(Hiện tại)' : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Ô tìm kiếm học sinh / lý do */}
@@ -693,6 +824,38 @@ export const PointsPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Lọc theo Thứ trong tuần (Thứ 2 đến Thứ 6) */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-slate-500">
+                📆 Thứ:
+              </span>
+              <div className="inline-flex p-0.5 bg-slate-200/70 rounded-xl border border-slate-200/80">
+                {[
+                  { id: 'all', label: 'Tất cả' },
+                  { id: '2', label: 'T2' },
+                  { id: '3', label: 'T3' },
+                  { id: '4', label: 'T4' },
+                  { id: '5', label: 'T5' },
+                  { id: '6', label: 'T6' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilterDay(tab.id as 'all' | '2' | '3' | '4' | '5' | '6')}
+                    className={cn(
+                      'px-2 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer',
+                      filterDay === tab.id
+                        ? 'bg-blue-600 text-white shadow-xs font-black'
+                        : 'text-slate-600 hover:text-slate-900'
+                    )}
+                    title={tab.id === 'all' ? 'Tất cả các thứ' : `Chỉ xem giao dịch vào Thứ ${tab.id}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Thống kê kết quả & Nút đặt lại */}
             <div className="ml-auto flex items-center gap-2 text-xs font-bold">
               <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/80">
@@ -708,6 +871,8 @@ export const PointsPage: React.FC = () => {
                 <button
                   onClick={() => {
                     setFilterWeek('this_week');
+                    setFilterDay('all');
+                    setFilterSpecificWeek('all');
                     setFilterGroup('all');
                     setFilterType('all');
                     setFilterCreator('all');
@@ -763,6 +928,8 @@ export const PointsPage: React.FC = () => {
             <button
               onClick={() => {
                 setFilterWeek('all');
+                setFilterDay('all');
+                setFilterSpecificWeek('all');
                 setFilterGroup('all');
                 setFilterType('all');
                 setFilterCreator('all');
@@ -834,14 +1001,24 @@ export const PointsPage: React.FC = () => {
                           </span>
                         )}
 
-                        <span className="text-[10px] sm:text-xs text-slate-400">
-                          {new Date(tx.occurredAt).toLocaleTimeString('vi-VN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            day: '2-digit',
-                            month: '2-digit',
-                          })}
-                        </span>
+                        {/* Huy hiệu Thứ & Tuần theo lịch học thực tế */}
+                        {(() => {
+                          const timeInfo = formatTransactionAcademicTime(tx.occurredAt);
+                          return (
+                            <>
+                              <span
+                                className="text-[10px] font-black px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center gap-1 shadow-2xs"
+                                title={timeInfo.fullDisplay}
+                              >
+                                <span>🗓️</span>
+                                <span>{timeInfo.badgeLabel}</span>
+                              </span>
+                              <span className="text-[10px] sm:text-xs text-slate-400 font-medium">
+                                {timeInfo.timeStr} • {timeInfo.dateStr}
+                              </span>
+                            </>
+                          );
+                        })()}
                       </div>
                       <p className="text-xs sm:text-sm text-slate-600 font-medium mt-0.5">
                         {tx.reason}

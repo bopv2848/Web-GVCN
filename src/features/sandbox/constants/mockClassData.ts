@@ -35,23 +35,54 @@ export const MOCK_GROUPS: Group[] = [
 ];
 
 export const MOCK_POINT_CATEGORIES: PointCategory[] = [
-  { id: 'cat-1', type: 'add', categoryGroup: 'Học tập', title: 'Đạt điểm 10 kiểm tra', defaultPoints: 10, defaultStars: 2 },
-  { id: 'cat-2', type: 'add', categoryGroup: 'Học tập', title: 'Hăng hái phát biểu xây dựng bài', defaultPoints: 2, defaultStars: 1 },
-  { id: 'cat-3', type: 'add', categoryGroup: 'Học tập', title: 'Vở sạch chữ đẹp, làm bài tập đầy đủ', defaultPoints: 5, defaultStars: 1 },
+  // 📚 HỌC TẬP (Điểm cộng & Điểm trừ)
+  { id: 'cat-1', type: 'add', categoryGroup: 'Học tập', title: 'Đạt điểm 8, 9, 10 kiểm tra', defaultPoints: 10, defaultStars: 2 },
+  { id: 'cat-2', type: 'add', categoryGroup: 'Học tập', title: 'Hăng hái phát biểu xây dựng bài', defaultPoints: 3, defaultStars: 1 },
+  { id: 'cat-3', type: 'add', categoryGroup: 'Học tập', title: 'Soạn bài & làm bài tập đầy đủ', defaultPoints: 5, defaultStars: 1 },
+  { id: 'cat-15', type: 'add', categoryGroup: 'Học tập', title: 'Đôi bạn cùng tiến, giúp bạn hiểu bài', defaultPoints: 5, defaultStars: 1 },
+  { id: 'cat-16', type: 'add', categoryGroup: 'Học tập', title: 'Có tiến bộ rõ rệt trong học tập', defaultPoints: 5, defaultStars: 1 },
   { id: 'cat-4', type: 'subtract', categoryGroup: 'Học tập', title: 'Không thuộc bài cũ', defaultPoints: 5, defaultStars: 0 },
   { id: 'cat-5', type: 'subtract', categoryGroup: 'Học tập', title: 'Không làm bài tập về nhà', defaultPoints: 5, defaultStars: 0 },
+  { id: 'cat-17', type: 'subtract', categoryGroup: 'Học tập', title: 'Quên sách vở, đồ dùng học tập', defaultPoints: 3, defaultStars: 0 },
+  { id: 'cat-18', type: 'subtract', categoryGroup: 'Học tập', title: 'Làm việc riêng, không chú ý nghe giảng', defaultPoints: 3, defaultStars: 0 },
+  { id: 'cat-19', type: 'subtract', categoryGroup: 'Học tập', title: 'Gian lận trong kiểm tra', defaultPoints: 10, defaultStars: 0 },
 
-  { id: 'cat-6', type: 'add', categoryGroup: 'Nề nếp', title: 'Trực nhật lớp sạch sẽ, nghiêm túc', defaultPoints: 5, defaultStars: 1 },
-  { id: 'cat-7', type: 'add', categoryGroup: 'Nề nếp', title: 'Đúng giờ, trang phục chuẩn mực', defaultPoints: 2, defaultStars: 0 },
-  { id: 'cat-8', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Đi học trễ', defaultPoints: 5, defaultStars: 0 },
+  // 🏫 NỀ NẾP (Điểm cộng & Điểm trừ)
+  { id: 'cat-7', type: 'add', categoryGroup: 'Nề nếp', title: 'Đúng giờ, trang phục chuẩn mực cả tuần', defaultPoints: 5, defaultStars: 1 },
+  { id: 'cat-20', type: 'add', categoryGroup: 'Nề nếp', title: 'Xếp hàng ra vào lớp nghiêm túc', defaultPoints: 3, defaultStars: 1 },
+  { id: 'cat-21', type: 'add', categoryGroup: 'Nề nếp', title: 'Giữ trật tự tốt trong giờ tự quản', defaultPoints: 5, defaultStars: 1 },
+  { id: 'cat-8', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Đi học muộn / trễ giờ', defaultPoints: 5, defaultStars: 0 },
   { id: 'cat-9', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Mất trật tự trong giờ học', defaultPoints: 3, defaultStars: 0 },
-  { id: 'cat-10', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Không đeo khăn quàng / thiếu phù hiệu', defaultPoints: 2, defaultStars: 0 },
+  { id: 'cat-10', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Không đeo khăn quàng / thiếu phù hiệu', defaultPoints: 3, defaultStars: 0 },
+  { id: 'cat-22', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Sai đồng phục / mang dép lê', defaultPoints: 3, defaultStars: 0 },
+  { id: 'cat-23', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Nói tục, chửi thề, gây gổ với bạn', defaultPoints: 10, defaultStars: 0 },
+  { id: 'cat-24', type: 'subtract', categoryGroup: 'Nề nếp', title: 'Sử dụng điện thoại không xin phép', defaultPoints: 10, defaultStars: 0 },
 
-  { id: 'cat-11', type: 'add', categoryGroup: 'Phong trào', title: 'Tham gia văn nghệ / Hội thao', defaultPoints: 10, defaultStars: 3 },
-  { id: 'cat-12', type: 'add', categoryGroup: 'Phong trào', title: 'Đóng góp phong trào Kế hoạch nhỏ xuất sắc', defaultPoints: 5, defaultStars: 2 },
+  // 🧹 VỆ SINH (Điểm cộng & Điểm trừ)
+  { id: 'cat-6', type: 'add', categoryGroup: 'Vệ sinh', title: 'Trực nhật lớp sạch sẽ, đổ rác đúng giờ', defaultPoints: 10, defaultStars: 2 },
+  { id: 'cat-25', type: 'add', categoryGroup: 'Vệ sinh', title: 'Tự giác nhặt rác trong và ngoài lớp', defaultPoints: 5, defaultStars: 1 },
+  { id: 'cat-26', type: 'add', categoryGroup: 'Vệ sinh', title: 'Kê bàn ghế ngay ngắn, lau bảng sạch', defaultPoints: 3, defaultStars: 1 },
+  { id: 'cat-27', type: 'add', categoryGroup: 'Vệ sinh', title: 'Chăm sóc bồn hoa, cây cảnh của lớp', defaultPoints: 5, defaultStars: 1 },
+  { id: 'cat-28', type: 'subtract', categoryGroup: 'Vệ sinh', title: 'Không trực nhật / trực nhật trễ, bẩn', defaultPoints: 10, defaultStars: 0 },
+  { id: 'cat-29', type: 'subtract', categoryGroup: 'Vệ sinh', title: 'Xả rác bừa bãi trong lớp / sân trường', defaultPoints: 5, defaultStars: 0 },
+  { id: 'cat-30', type: 'subtract', categoryGroup: 'Vệ sinh', title: 'Ăn quà vặt trong lớp học', defaultPoints: 5, defaultStars: 0 },
+  { id: 'cat-31', type: 'subtract', categoryGroup: 'Vệ sinh', title: 'Viết vẽ bậy lên bàn ghế, tường lớp', defaultPoints: 10, defaultStars: 0 },
 
-  { id: 'cat-13', type: 'add', categoryGroup: 'Đột xuất', title: 'Nhặt được của rơi trả người đánh mất', defaultPoints: 15, defaultStars: 5 },
-  { id: 'cat-14', type: 'add', categoryGroup: 'Đột xuất', title: 'Giúp đỡ bạn học tiến bộ vượt khó', defaultPoints: 10, defaultStars: 3 },
+  // 🚩 PHONG TRÀO (Điểm cộng & Điểm trừ)
+  { id: 'cat-11', type: 'add', categoryGroup: 'Phong trào', title: 'Tham gia văn nghệ / Hội thao nhà trường', defaultPoints: 10, defaultStars: 3 },
+  { id: 'cat-12', type: 'add', categoryGroup: 'Phong trào', title: 'Đóng góp phong trào Kế hoạch nhỏ xuất sắc', defaultPoints: 10, defaultStars: 2 },
+  { id: 'cat-32', type: 'add', categoryGroup: 'Phong trào', title: 'Tích cực tham gia hoạt động Đội / Sao đỏ', defaultPoints: 5, defaultStars: 1 },
+  { id: 'cat-33', type: 'add', categoryGroup: 'Phong trào', title: 'Đạt giải thi đua / cuộc thi cấp trường', defaultPoints: 15, defaultStars: 5 },
+  { id: 'cat-34', type: 'subtract', categoryGroup: 'Phong trào', title: 'Không tham gia hoạt động tập thể bắt buộc', defaultPoints: 10, defaultStars: 0 },
+  { id: 'cat-35', type: 'subtract', categoryGroup: 'Phong trào', title: 'Không nộp kế hoạch nhỏ / phong trào Đội', defaultPoints: 5, defaultStars: 0 },
+  { id: 'cat-36', type: 'subtract', categoryGroup: 'Phong trào', title: 'Thiếu tinh thần hợp tác tập thể', defaultPoints: 5, defaultStars: 0 },
+
+  // 🎁 ĐIỂM THƯỞNG (Điểm cộng & Điểm trừ)
+  { id: 'cat-13', type: 'add', categoryGroup: 'Điểm thưởng', title: 'Nhặt được của rơi trả người đánh mất', defaultPoints: 15, defaultStars: 5 },
+  { id: 'cat-14', type: 'add', categoryGroup: 'Điểm thưởng', title: 'Giúp đỡ bạn học vượt khó, việc tốt', defaultPoints: 10, defaultStars: 3 },
+  { id: 'cat-37', type: 'add', categoryGroup: 'Điểm thưởng', title: 'Được Ban Giám Hiệu / Nhà trường biểu dương', defaultPoints: 20, defaultStars: 5 },
+  { id: 'cat-38', type: 'add', categoryGroup: 'Điểm thưởng', title: 'Đóng góp ý tưởng, sáng kiến hay cho lớp', defaultPoints: 10, defaultStars: 2 },
+  { id: 'cat-39', type: 'subtract', categoryGroup: 'Điểm thưởng', title: 'Vi phạm nghiêm trọng an toàn học đường', defaultPoints: 20, defaultStars: 0 },
 ];
 
 interface RawMockStudent {

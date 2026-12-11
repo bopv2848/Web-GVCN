@@ -5,14 +5,22 @@ describe('seatingRoleUtils', () => {
   describe('getShortRole', () => {
     it('rút gọn chính xác các chức vụ ban cán sự lớp', () => {
       expect(getShortRole('Lớp trưởng')).toBe('LT');
+      expect(getShortRole('Lớp trưởng (LT)')).toBe('LT');
       expect(getShortRole('LT')).toBe('LT');
       expect(getShortRole('Lớp phó học tập')).toBe('PHT');
+      expect(getShortRole('Lớp phó học tập (PHT)')).toBe('PHT');
+      expect(getShortRole('Lớp phó văn thể')).toBe('PVT');
+      expect(getShortRole('Lớp phó văn thể (PVT)')).toBe('PVT');
       expect(getShortRole('Lớp phó lao động')).toBe('PLĐ');
+      expect(getShortRole('Lớp phó lao động (PLĐ)')).toBe('PLĐ');
       expect(getShortRole('Lớp phó')).toBe('LP');
       expect(getShortRole('Cờ đỏ')).toBe('CĐ');
+      expect(getShortRole('Cờ đỏ (CĐ)')).toBe('CĐ');
       expect(getShortRole('Tổ trưởng tổ 1')).toBe('TTt1');
+      expect(getShortRole('Tổ trưởng (TT)')).toBe('TT');
       expect(getShortRole('Tổ trưởng tổ 2')).toBe('TTt2');
       expect(getShortRole('Tổ phó tổ 1')).toBe('TPt1');
+      expect(getShortRole('Tổ phó (TP)')).toBe('TP');
       expect(getShortRole('Tổ phó tổ 4')).toBe('TPt4');
       expect(getShortRole('Thủ quỹ')).toBe('TQ');
       expect(getShortRole('Bí thư')).toBe('BT');

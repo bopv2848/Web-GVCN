@@ -32,6 +32,8 @@ describe('useSeatingPrintConfig Hook', () => {
     expect(result.current.headerConfig.schoolName).toBe('TRƯỜNG THCS TÂN HẢI');
     expect(result.current.headerConfig.className).toBe('LỚP 6A6');
     expect(result.current.headerConfig.teacherName).toBe('Thầy/Cô Phan Văn Bộ');
+    expect(result.current.headerConfig.phoneNumber).toBe('0866.732.848');
+    expect(result.current.headerConfig.phoneFormat).toBe('dots');
     expect(result.current.headerConfig.academicYear).toBe('2026 - 2027');
     expect(result.current.headerConfig.title).toBe('SƠ ĐỒ CHỖ NGỒI HỌC SINH');
     expect(result.current.headerConfig.modeNote).toBe('Chế độ: Chỗ ngồi cố định');
@@ -46,6 +48,64 @@ describe('useSeatingPrintConfig Hook', () => {
     expect(result.current.headerConfig.doorAngle).toBe(180);
     expect(result.current.headerConfig.showRoleBadges).toBe(true);
     expect(result.current.headerConfig.reverseDeskNumbering).toBe(true);
+  });
+
+  it('tự động điền SĐT từ Hồ sơ cá nhân (userPhone) với định dạng dấu chấm', () => {
+    const { result } = renderHook(() =>
+      useSeatingPrintConfig({
+        currentClass: mockClass,
+        userFullName: 'Thầy Phan Văn Bộ',
+        userPhone: '0987654321',
+        isRotationEnabled: false,
+        activeWeekMode: 'odd',
+        schoolWeekNumber: 2,
+      })
+    );
+
+    expect(result.current.headerConfig.phoneNumber).toBe('0987.654.321');
+    expect(result.current.headerConfig.phoneFormat).toBe('dots');
+  });
+
+  it('tự động lấy SĐT từ gvcn_user_profile trong localStorage nếu userPhone chưa truyền', () => {
+    localStorage.setItem(
+      'gvcn_user_profile',
+      JSON.stringify({ fullName: 'Thầy Phan Văn Bộ', phone: '0912345678' })
+    );
+
+    const { result } = renderHook(() =>
+      useSeatingPrintConfig({
+        currentClass: mockClass,
+        userFullName: 'Thầy Phan Văn Bộ',
+        isRotationEnabled: false,
+        activeWeekMode: 'odd',
+        schoolWeekNumber: 2,
+      })
+    );
+
+    expect(result.current.headerConfig.phoneNumber).toBe('0912.345.678');
+  });
+
+  it('tự động chuyển đổi thông minh dữ liệu cũ nếu người dùng đã nhập SĐT vào ô Năm học cũ', () => {
+    localStorage.setItem(
+      'gvcn_seating_print_config_class-6a6',
+      JSON.stringify({
+        academicYear: '0866732848',
+        modeNote: '2026 - 2027',
+      })
+    );
+
+    const { result } = renderHook(() =>
+      useSeatingPrintConfig({
+        currentClass: mockClass,
+        userFullName: 'Thầy Phan Văn Bộ',
+        isRotationEnabled: false,
+        activeWeekMode: 'odd',
+        schoolWeekNumber: 2,
+      })
+    );
+
+    expect(result.current.headerConfig.phoneNumber).toBe('0866.732.848');
+    expect(result.current.headerConfig.academicYear).toBe('2026 - 2027');
   });
 
   it('cập nhật và lưu nhớ cấu hình tùy biến vào localStorage', () => {

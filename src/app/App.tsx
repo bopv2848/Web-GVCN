@@ -3,6 +3,8 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './AuthProvider';
 import { ErrorBoundary } from './ErrorBoundary';
 import { AppRoutes } from './routes';
+import { PwaUpdateToast } from '../components/common/PwaUpdateToast';
+import { FeedbackHost } from '../components/common/FeedbackHost';
 
 export const App: React.FC = () => {
   React.useEffect(() => {
@@ -29,6 +31,8 @@ export const App: React.FC = () => {
       <AuthProvider>
         <BrowserRouter>
           <AppRoutes />
+          <PwaUpdateToast />
+          <FeedbackHost />
         </BrowserRouter>
       </AuthProvider>
     </ErrorBoundary>

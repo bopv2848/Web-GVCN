@@ -25,6 +25,17 @@ export interface ImportResult {
   errors: Array<{ row: number; reason: string }>;
 }
 
+export interface ReorderPreviewItem {
+  id: string;
+  fullName: string;
+  groupName?: string;
+  oldCode: string;
+  newCode: string;
+  oldIndex: number; // 1-based
+  newIndex: number; // 1-based
+  hasChanged: boolean;
+}
+
 export const studentService = {
   /**
    * Lấy danh sách học sinh của lớp kèm thông tin tổ và điểm thi đua
@@ -182,7 +193,7 @@ export const studentService = {
         birthDate: formData.birthDate || undefined,
         groupId: formData.groupId || undefined,
         classRole: formData.classRole || 'Thành viên',
-        boardingType: formData.boardingType || 'Bán trú',
+        boardingType: formData.boardingType || 'Ngoại trú',
         goals: formData.goals || undefined,
         talents: formData.talents || undefined,
         avatarUrl: formData.avatarUrl || undefined,
@@ -198,7 +209,7 @@ export const studentService = {
         gender: formData.gender,
         birth_date: formData.birthDate || null,
         class_role: formData.classRole || 'Thành viên',
-        boarding_type: formData.boardingType || 'Bán trú',
+        boarding_type: formData.boardingType || 'Ngoại trú',
         goals: formData.goals || null,
         talents: formData.talents || null,
         avatar_url: formData.avatarUrl || null,
@@ -267,6 +278,32 @@ export const studentService = {
   },
 
   /**
+   * Cập nhật ảnh đại diện cho một học sinh
+   */
+  async updateStudentAvatar(studentId: string, avatarUrl: string): Promise<boolean> {
+    if (sandboxService.isSandboxActive()) {
+      sandboxService.updateStudent(studentId, { avatarUrl });
+      return true;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('students')
+        .update({
+          avatar_url: avatarUrl,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', studentId);
+
+      if (error) throw error;
+      return true;
+    } catch (err) {
+      console.error(`Lỗi cập nhật avatar học sinh ${studentId}:`, err);
+      return false;
+    }
+  },
+
+  /**
    * Cập nhật nhanh chức vụ ban cán sự của học sinh
    */
   async updateStudentRole(classId: string, studentId: string, newRole: string) {
@@ -327,6 +364,76 @@ export const studentService = {
   },
 
   /**
+   * Cập nhật hàng loạt hình thức lưu trú cho danh sách học sinh
+   */
+  async batchUpdateBoardingType(
+    classId: string,
+    studentIds: string[],
+    boardingType: 'Ngoại trú' | 'Bán trú' | 'Nội trú'
+  ): Promise<number> {
+    if (!studentIds || studentIds.length === 0) return 0;
+
+    if (sandboxService.isSandboxActive()) {
+      studentIds.forEach((id) => {
+        sandboxService.updateStudent(id, { boardingType });
+      });
+      return studentIds.length;
+    }
+
+    try {
+      const { error } = await supabase
+        .from('students')
+        .update({
+          boarding_type: boardingType,
+          updated_at: new Date().toISOString(),
+        })
+        .in('id', studentIds);
+
+      // Cập nhật LocalStorage cache để duy trì trạng thái tức thì
+      const cacheKey = `gvcn_students_${classId}`;
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        try {
+          const parsed: Student[] = JSON.parse(cached);
+          const idSet = new Set(studentIds);
+          parsed.forEach((s) => {
+            if (idSet.has(s.id)) {
+              s.boardingType = boardingType;
+            }
+          });
+          localStorage.setItem(cacheKey, JSON.stringify(parsed));
+        } catch {
+          // Bỏ qua lỗi parse
+        }
+      }
+
+      if (error) {
+        console.warn('Lỗi Supabase khi cập nhật lưu trú hàng loạt:', error);
+      }
+      return studentIds.length;
+    } catch (err) {
+      console.warn('Lỗi ngoại lệ batchUpdateBoardingType, áp dụng cache:', err);
+      const cacheKey = `gvcn_students_${classId}`;
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        try {
+          const parsed: Student[] = JSON.parse(cached);
+          const idSet = new Set(studentIds);
+          parsed.forEach((s) => {
+            if (idSet.has(s.id)) {
+              s.boardingType = boardingType;
+            }
+          });
+          localStorage.setItem(cacheKey, JSON.stringify(parsed));
+        } catch {
+          // Bỏ qua
+        }
+      }
+      return studentIds.length;
+    }
+  },
+
+  /**
    * Xóa mềm học sinh (Soft Delete)
    */
   async softDeleteStudent(studentId: string) {
@@ -343,10 +450,14 @@ export const studentService = {
 
     if (error) throw error;
 
-    // Tự động giải phóng vị trí chỗ ngồi của học sinh này trên sơ đồ
+    // Tự động giải phóng vị trí chỗ ngồi của học sinh này trên sơ đồ 2D và 3D
     try {
       await supabase
         .from('seat_assignments')
+        .delete()
+        .eq('student_id', studentId);
+      await supabase
+        .from('seating_assignments_3d')
         .delete()
         .eq('student_id', studentId);
     } catch (seatErr) {
@@ -415,7 +526,7 @@ export const studentService = {
 
       if (error) throw error;
 
-      // 3. Tự động xóa sạch phân công chỗ ngồi (seat_assignments) để làm mới lưới sơ đồ bàn học
+      // 3. Tự động xóa sạch phân công chỗ ngồi (seat_assignments & seating_assignments_3d) để làm mới lưới sơ đồ bàn học
       try {
         const { data: layouts } = await supabase
           .from('seat_layouts')
@@ -428,6 +539,10 @@ export const studentService = {
             .from('seat_assignments')
             .delete()
             .in('layout_id', layoutIds);
+          await supabase
+            .from('seating_assignments_3d')
+            .delete()
+            .in('layout_id', layoutIds);
         }
       } catch (seatErr) {
         console.warn('Lỗi dọn dẹp phân công chỗ ngồi khi xóa toàn bộ học sinh:', seatErr);
@@ -438,6 +553,7 @@ export const studentService = {
         localStorage.setItem(clearedFlagKey, 'true');
         localStorage.setItem(cacheKey, JSON.stringify([]));
         localStorage.removeItem(seatingCacheKey);
+        localStorage.removeItem(`seating_assignments_3d_${classId}`);
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('gvcn:seating-reset', { detail: { classId } }));
         }
@@ -452,6 +568,7 @@ export const studentService = {
         localStorage.setItem(clearedFlagKey, 'true');
         localStorage.setItem(cacheKey, JSON.stringify([]));
         localStorage.removeItem(seatingCacheKey);
+        localStorage.removeItem(`seating_assignments_3d_${classId}`);
         if (typeof window !== 'undefined') {
           window.dispatchEvent(new CustomEvent('gvcn:seating-reset', { detail: { classId } }));
         }
@@ -531,7 +648,7 @@ export const studentService = {
               birthDate: item.birthDate,
               groupId: targetGroupId,
               classRole: item.classRole || 'Thành viên',
-              boardingType: (item.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Bán trú',
+              boardingType: (item.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Ngoại trú',
               goals: item.goals || '',
               talents: item.talents || '',
             });
@@ -545,7 +662,7 @@ export const studentService = {
             birthDate: item.birthDate,
             groupId: targetGroupId,
             classRole: item.classRole || 'Thành viên',
-            boardingType: (item.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Bán trú',
+            boardingType: (item.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Ngoại trú',
             goals: item.goals || '',
             talents: item.talents || '',
           });
@@ -558,5 +675,92 @@ export const studentService = {
     }
 
     return result;
+  },
+
+  /**
+   * Tạo bản xem trước việc đánh lại STT và chuẩn hóa mã học sinh theo bảng chữ cái tiếng Việt
+   */
+  previewReorderStudents(students: Student[], className?: string): ReorderPreviewItem[] {
+    if (!students || students.length === 0) return [];
+
+    // Lưu vị trí ban đầu của từng học sinh (1-based index)
+    const oldIndexMap = new Map<string, number>();
+    students.forEach((s, idx) => {
+      oldIndexMap.set(s.id, idx + 1);
+    });
+
+    // Sắp xếp lại theo chuẩn tiếng Việt Bộ GD&ĐT (Tên -> Họ & Đệm)
+    const sorted = sortVietnameseList(students, (s) => s.fullName);
+
+    // Chuẩn hóa tiền tố mã lớp: bỏ chữ "LỚP", "Lớp", dấu cách để lấy mã chuẩn như "6A6", "7A1"
+    const rawClass = (className || '6A6').trim();
+    let cleanClassName = rawClass.replace(/^(?:l[ớo]p|class)\s*/i, '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+    if (!cleanClassName) {
+      cleanClassName = '6A6';
+    }
+
+    return sorted.map((student, newIdx) => {
+      const newIndex = newIdx + 1;
+      const oldIndex = oldIndexMap.get(student.id) || newIndex;
+      const oldCode = student.code || '';
+      const newCode = `${cleanClassName}${String(newIndex).padStart(2, '0')}`;
+      const hasChanged = oldIndex !== newIndex || oldCode !== newCode;
+
+      return {
+        id: student.id,
+        fullName: student.fullName,
+        groupName: student.groupName,
+        oldCode,
+        newCode,
+        oldIndex,
+        newIndex,
+        hasChanged,
+      };
+    });
+  },
+
+  /**
+   * Áp dụng đánh lại STT và cập nhật mã học sinh vào cơ sở dữ liệu
+   */
+  async applyReorderStudents(
+    classId: string,
+    previewItems: ReorderPreviewItem[]
+  ): Promise<{ count: number }> {
+    const changedItems = previewItems.filter((i) => i.hasChanged);
+
+    if (sandboxService.isSandboxActive()) {
+      changedItems.forEach((item) => {
+        sandboxService.updateStudent(item.id, { code: item.newCode });
+      });
+      return { count: changedItems.length };
+    }
+
+    if (changedItems.length > 0) {
+      // Cập nhật mã học sinh mới trên Supabase
+      const updatePromises = changedItems.map((item) =>
+        supabase
+          .from('students')
+          .update({
+            code: item.newCode,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', item.id)
+      );
+
+      const results = await Promise.all(updatePromises);
+      const errors = results.filter((r) => r.error);
+      if (errors.length > 0) {
+        console.warn(`Lỗi khi cập nhật ${errors.length} mã học sinh:`, errors[0].error);
+      }
+    }
+
+    // Làm sạch bộ nhớ đệm LocalStorage để hệ thống nạp lại danh sách mới nhất
+    try {
+      localStorage.removeItem(`gvcn_students_${classId}`);
+    } catch {
+      // Bỏ qua lỗi truy cập LocalStorage
+    }
+
+    return { count: changedItems.length };
   },
 };

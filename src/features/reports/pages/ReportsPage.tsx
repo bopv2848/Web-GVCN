@@ -7,9 +7,9 @@ import { GroupRankReportTable } from '../components/GroupRankReportTable';
 import { HonoredAndNeedsCareStudents } from '../components/HonoredAndNeedsCareStudents';
 import { StudentLedgerReportTable } from '../components/StudentLedgerReportTable';
 import { ReportPrintA4View } from '../components/ReportPrintA4View';
-import { pdfExportService } from '../services/pdfExportService';
 import { Button } from '../../../components/common/Button';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
+import { showToast } from '../../../services/feedbackService';
 
 export const ReportsPage: React.FC = () => {
   const { currentClass } = useAuth();
@@ -57,7 +57,7 @@ export const ReportsPage: React.FC = () => {
     if (!report) return;
     const printElement = document.getElementById('report-print-a4-view');
     if (!printElement) {
-      alert('Không tìm thấy nội dung báo cáo A4');
+      showToast('Không tìm thấy nội dung báo cáo A4', 'warning');
       return;
     }
 
@@ -65,13 +65,14 @@ export const ReportsPage: React.FC = () => {
     try {
       const cleanTitle = report.periodTitle.replace(/[\\/:*?"<>|]/g, '_').trim();
       const fileName = `Bao_Cao_${report.className}_${cleanTitle}.pdf`;
+      const { pdfExportService } = await import('../services/pdfExportService');
       await pdfExportService.exportToPdf(printElement, {
         fileName,
         onProgress: (_prog, stage) => setExportStatus(stage),
       });
     } catch (err) {
       console.error('Lỗi khi xuất PDF trực tiếp:', err);
-      alert('Không thể tạo file PDF. Thầy có thể sử dụng nút "In Báo Cáo A4 / Lưu PDF" để xuất qua trình duyệt.');
+      showToast('Không thể tạo file PDF. Thầy có thể sử dụng nút "In Báo Cáo A4 / Lưu PDF" để xuất qua trình duyệt.', 'error');
     } finally {
       setIsExportingPdf(false);
       setExportStatus('');
@@ -85,7 +86,7 @@ export const ReportsPage: React.FC = () => {
       await reportsService.exportReportToExcel(report);
     } catch (err) {
       console.error('Lỗi xuất Excel:', err);
-      alert('Không thể tạo file Excel. Vui lòng thử lại sau!');
+      showToast('Không thể tạo file Excel. Vui lòng thử lại sau!', 'error');
     } finally {
       setIsExportingExcel(false);
     }

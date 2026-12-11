@@ -1,6 +1,6 @@
 import React from 'react';
 import type { SeatAssignmentWithStudent } from '../../../types/seating';
-import { getShortRole, getGroupColorDot } from '../utils/seatingRoleUtils';
+import { getGroupColorDot, getPrintRoleBadge } from '../utils/seatingRoleUtils';
 import { getDeskSupplies } from '../utils/seatingSuppliesUtils';
 import { splitStudentName } from '../utils/seatingPrintNameUtils';
 import { computeCompensatedNameSizes } from '../utils/seatingZoomUtils';
@@ -106,6 +106,7 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
       // Ghế trống dạng 3D đặt trên bàn
       return (
         <div
+          data-testid="empty-seat-slot"
           onClick={() => onSeatClick(rowIndex, colIndex, undefined)}
           onDragOver={(e) => onDragOver(e, rowIndex, colIndex)}
           onDragLeave={(e) => onDragLeave(e, rowIndex, colIndex)}
@@ -214,7 +215,7 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
       }
     }
 
-    const shortRole = getShortRole(student.classRole);
+    const roleBadge = getPrintRoleBadge(student.classRole, false);
     const groupDot = getGroupColorDot(student.groupName);
     const studentNameLines = splitStudentName(student.fullName);
 
@@ -226,6 +227,26 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
     const isVeryLongName = nameWords.length >= 5 || student.fullName.trim().length >= 22;
     const isLongName = nameWords.length >= 4 || student.fullName.trim().length >= 16;
 
+    // Chiều dài thực tế của các dòng tên để tối ưu kích thước và giãn cách chữ (tracking)
+    const secondLineLength = studentNameLines.hasSplit
+      ? studentNameLines.secondLine.length
+      : student.fullName.trim().length;
+    const firstLineLength = studentNameLines.firstLine.length;
+    const singleLineLength = student.fullName.trim().length;
+
+    // Tự động điều chỉnh khoảng cách ký tự (tracking) và độ đậm giúp chữ tiếng Việt có dấu không bị tràn ô
+    const secondLineTracking =
+      secondLineLength >= 11
+        ? 'tracking-tighter'
+        : secondLineLength >= 8
+        ? 'tracking-tight'
+        : 'tracking-normal';
+
+    const firstLineTracking =
+      firstLineLength >= 10
+        ? 'tracking-tight'
+        : 'tracking-normal';
+
     let firstLineClass = '';
     let secondLineClass = '';
     let singleLineClass = '';
@@ -233,38 +254,50 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
     if (isDistanceMode) {
       // Chế độ Chữ Siêu To: Tên chính phóng to vượt trội, đậm nét, cực rõ cho học sinh ngồi xa 5-10m
       if (isVeryLongName) {
-        firstLineClass = 'text-[11.5px] sm:text-[12.5px] font-bold text-slate-700 leading-tight';
-        secondLineClass = 'text-[18px] sm:text-[20px] md:text-[22px] font-black text-slate-950 tracking-tight leading-tight';
+        firstLineClass = `text-[11.5px] sm:text-[12.5px] font-bold text-slate-700 leading-tight ${firstLineTracking}`;
+        secondLineClass = `text-[18px] sm:text-[20px] md:text-[22px] font-black text-slate-950 ${secondLineTracking} leading-tight`;
       } else if (isLongName) {
-        firstLineClass = 'text-[12.5px] sm:text-[13.5px] font-bold text-slate-700 leading-tight';
-        secondLineClass = 'text-[21px] sm:text-[23px] md:text-[26px] font-black text-slate-950 tracking-tight leading-tight';
+        firstLineClass = `text-[12.5px] sm:text-[13.5px] font-bold text-slate-700 leading-tight ${firstLineTracking}`;
+        secondLineClass = `text-[21px] sm:text-[23px] md:text-[26px] font-black text-slate-950 ${secondLineTracking} leading-tight`;
       } else {
-        firstLineClass = 'text-[13.5px] sm:text-[14.5px] font-extrabold text-slate-700 leading-tight';
-        secondLineClass = 'text-[24px] sm:text-[27px] md:text-[30px] font-black text-slate-950 tracking-tight leading-tight';
+        firstLineClass = `text-[13.5px] sm:text-[14.5px] font-extrabold text-slate-700 leading-tight ${firstLineTracking}`;
+        secondLineClass = `text-[24px] sm:text-[27px] md:text-[30px] font-black text-slate-950 ${secondLineTracking} leading-tight`;
       }
       singleLineClass = 'text-[22px] sm:text-[25px] md:text-[29px] font-black text-slate-950 tracking-tight leading-normal';
     } else {
-      // Chế độ Chuẩn (xem gần trên máy tính)
+      // Chế độ Chuẩn (xem gần trên máy tính): Dùng font-extrabold / font-bold và tracking để chữ không bị cắt "..."
+      const weightClass = secondLineLength >= 9 ? 'font-bold' : 'font-extrabold';
       if (isVeryLongName) {
-        firstLineClass = 'text-[9.5px] sm:text-[10px] font-semibold text-slate-600 leading-tight';
-        secondLineClass = 'text-[12.5px] sm:text-[13.5px] font-black text-slate-900 tracking-tight leading-tight';
+        firstLineClass = `text-[9.5px] sm:text-[10px] font-semibold text-slate-600 leading-tight ${firstLineTracking}`;
+        secondLineClass = `text-[12.5px] sm:text-[13.5px] ${weightClass} text-slate-900 ${secondLineTracking} leading-tight`;
       } else if (isLongName) {
-        firstLineClass = 'text-[10.5px] sm:text-[11px] font-semibold text-slate-600 leading-tight';
-        secondLineClass = 'text-[13.5px] sm:text-[14.5px] font-black text-slate-900 tracking-tight leading-tight';
+        firstLineClass = `text-[10.5px] sm:text-[11px] font-semibold text-slate-600 leading-tight ${firstLineTracking}`;
+        secondLineClass = `text-[13.5px] sm:text-[14.5px] ${weightClass} text-slate-900 ${secondLineTracking} leading-tight`;
       } else {
-        firstLineClass = 'text-[11px] sm:text-[11.5px] font-semibold text-slate-600 leading-tight';
-        secondLineClass = 'text-[14.5px] sm:text-[15.5px] font-black text-slate-900 tracking-tight leading-tight';
+        firstLineClass = `text-[11px] sm:text-[11.5px] font-semibold text-slate-600 leading-tight ${firstLineTracking}`;
+        secondLineClass = `text-[14.5px] sm:text-[15.5px] ${weightClass} text-slate-900 ${secondLineTracking} leading-tight`;
       }
-      singleLineClass = 'text-[14.5px] sm:text-[15.5px] font-black text-slate-900 tracking-tight leading-normal';
+      singleLineClass = `text-[14.5px] sm:text-[15.5px] font-extrabold text-slate-900 ${singleLineLength >= 10 ? 'tracking-tight' : 'tracking-normal'} leading-normal`;
     }
 
     // Tự động tính toán bù trừ tỷ lệ cỡ chữ theo mức Zoom (Zoom Compensation)
-    const compensatedSizes = computeCompensatedNameSizes(
-      zoomLevel,
-      isDistanceMode,
-      isLongName,
-      isVeryLongName
-    );
+    const isDeepZoom = zoomLevel !== undefined && zoomLevel > 0 && zoomLevel < 60;
+    const compensatedSizes = isDeepZoom
+      ? computeCompensatedNameSizes(
+          zoomLevel,
+          isDistanceMode,
+          isLongName,
+          isVeryLongName
+        )
+      : computeCompensatedNameSizes(
+          zoomLevel,
+          isDistanceMode,
+          isLongName,
+          isVeryLongName,
+          secondLineLength,
+          firstLineLength,
+          singleLineLength
+        );
 
     return (
       <div
@@ -281,7 +314,7 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
             : isDistanceMode
             ? 'min-h-[7.25rem] sm:min-h-[7.75rem]'
             : 'min-h-[6.5rem] sm:min-h-[7rem]'
-        } h-full px-1.5 py-2 sm:px-2 sm:py-2.5 rounded-2xl transition-all duration-200 cursor-grab active:cursor-grabbing flex flex-col justify-between select-none relative ${cardWrapper}`}
+        } h-full px-1 py-1.5 sm:px-1.5 sm:py-2 rounded-2xl transition-all duration-200 cursor-grab active:cursor-grabbing flex flex-col justify-between select-none relative ${cardWrapper}`}
         title={
           isSelected
             ? `Đang chọn ${student.fullName}. Chạm ô khác để chuyển chỗ!`
@@ -341,12 +374,13 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
           <div className="flex items-center gap-1 shrink-0">
             {badgeEl ? (
               badgeEl
-            ) : shortRole ? (
+            ) : roleBadge ? (
               <span
-                className="px-1.5 py-0.5 rounded-md bg-blue-100 text-blue-900 border border-blue-300/80 font-black text-[9.5px] shadow-2xs"
+                className={`px-1.5 py-0.5 rounded-md font-black shadow-2xs flex items-center gap-0.5 text-[9.5px] ${roleBadge.className}`}
                 title={`Ban cán sự: ${student.classRole}`}
               >
-                {shortRole}
+                {roleBadge.icon && <span className="text-[10px] leading-none">{roleBadge.icon}</span>}
+                <span className="leading-none">{roleBadge.label}</span>
               </span>
             ) : null}
             <span className="text-[9px] text-slate-300 opacity-60 hidden sm:inline" title="Kéo để di chuyển">
@@ -356,7 +390,7 @@ export const Desk3DBlock: React.FC<Desk3DBlockProps> = ({
         </div>
 
         {/* Thân thẻ: Họ tên học sinh (Tách biệt Họ đệm và TÊN CHÍNH TO RÕ NỔI BẬT cho người ngồi xa) */}
-        <div className="mt-0.5 flex-1 flex flex-col justify-center items-center text-center px-0.5 w-full min-w-0 overflow-hidden">
+        <div className="mt-0.5 flex-1 flex flex-col justify-center items-center text-center px-0 w-full min-w-0 overflow-hidden">
           {studentNameLines.hasSplit ? (
             <div className="text-center w-full space-y-0.5 min-w-0">
               <span

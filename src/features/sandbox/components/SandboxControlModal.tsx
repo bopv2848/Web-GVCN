@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useSandbox } from '../hooks/useSandbox';
+import { confirmDialog } from '../../../services/feedbackService';
 
 interface SandboxControlModalProps {
   isOpen: boolean;
@@ -54,11 +55,10 @@ export const SandboxControlModal: React.FC<SandboxControlModalProps> = ({ isOpen
   };
 
   const handleResetCloudTest = async () => {
-    if (
-      !window.confirm(
-        'Thầy có chắc chắn muốn TÁI TẠO lại dữ liệu mẫu (4 học sinh, 4 tổ, điểm thi đua) cho Lớp Thử Nghiệm trên Supabase không?'
-      )
-    ) {
+    const confirmed = await confirmDialog(
+      'Thầy có chắc chắn muốn TÁI TẠO lại dữ liệu mẫu (4 học sinh, 4 tổ, điểm thi đua) cho Lớp Thử Nghiệm trên Supabase không?'
+    );
+    if (!confirmed) {
       return;
     }
     setIsProcessing(true);
@@ -71,11 +71,10 @@ export const SandboxControlModal: React.FC<SandboxControlModalProps> = ({ isOpen
   };
 
   const handleClearCloudTest = async () => {
-    if (
-      !window.confirm(
-        'Thầy có chắc chắn muốn XÓA SẠCH toàn bộ học sinh và điểm thi đua của Lớp Thử Nghiệm trên Supabase để thử nhập danh sách mới không?'
-      )
-    ) {
+    const confirmed = await confirmDialog(
+      'Thầy có chắc chắn muốn XÓA SẠCH toàn bộ học sinh và điểm thi đua của Lớp Thử Nghiệm trên Supabase để thử nhập danh sách mới không?'
+    );
+    if (!confirmed) {
       return;
     }
     setIsProcessing(true);
@@ -98,15 +97,21 @@ export const SandboxControlModal: React.FC<SandboxControlModalProps> = ({ isOpen
     }
   };
 
-  const handleResetOffline = () => {
-    if (window.confirm('Thầy có muốn nạp lại 40 học sinh và 50+ điểm mẫu trên máy tính không?')) {
+  const handleResetOffline = async () => {
+    const confirmed = await confirmDialog(
+      'Thầy có muốn nạp lại 40 học sinh và 50+ điểm mẫu trên máy tính không?'
+    );
+    if (confirmed) {
       resetSandbox();
       showFeedback('Đã nạp lại dữ liệu mẫu trên bộ nhớ máy tính!');
     }
   };
 
-  const handleClearOffline = () => {
-    if (window.confirm('Thầy có muốn dọn sạch bộ nhớ tạm trên máy tính không?')) {
+  const handleClearOffline = async () => {
+    const confirmed = await confirmDialog(
+      'Thầy có muốn dọn sạch bộ nhớ tạm trên máy tính không?'
+    );
+    if (confirmed) {
       clearSandbox();
       showFeedback('Đã dọn sạch bộ nhớ tạm!');
     }

@@ -18,6 +18,18 @@ export interface VerifyTokenResult {
   error?: string;
 }
 
+/**
+ * Tạo URL chuyển hướng an toàn cho Supabase Auth (Localhost, LAN IP hoặc Domain Production)
+ */
+export function getAuthRedirectUrl(path: string = ''): string {
+  const origin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : ((import.meta as unknown as { env: Record<string, string> }).env?.VITE_SITE_URL || 'http://localhost:3000');
+  const cleanPath = path ? (path.startsWith('/') ? path : `/${path}`) : '';
+  return `${origin.replace(/\/$/, '')}${cleanPath}`;
+}
+
 export const authService = {
   /**
    * Đăng nhập người dùng bằng Email và Mật khẩu qua Supabase Auth
@@ -42,10 +54,44 @@ export const authService = {
   /**
    * Yêu cầu gửi email khôi phục mật khẩu
    */
-  async resetPasswordForEmail(email: string) {
-    const redirectTo = `${window.location.origin}/reset-password`;
+  async resetPasswordForEmail(email: string, redirectPath: string = '/reset-password') {
+    const redirectTo = getAuthRedirectUrl(redirectPath);
     const { data, error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo,
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Đăng nhập qua OAuth (Google / Microsoft / GitHub)
+   */
+  async signInWithOAuth(provider: 'google' | 'azure' | 'github' = 'google', redirectPath: string = '/') {
+    const redirectTo = getAuthRedirectUrl(redirectPath);
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+      },
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Đăng nhập không cần mật khẩu qua Mã OTP / Magic Link gửi về Email
+   */
+  async signInWithOtp(email: string, redirectPath: string = '/') {
+    const emailRedirectTo = getAuthRedirectUrl(redirectPath);
+    const { data, error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: {
+        emailRedirectTo,
+      },
     });
     if (error) throw error;
     return data;
@@ -145,7 +191,7 @@ export const authService = {
         academicYear: c.academic_year?.name || '2026 - 2027',
         themeTitle: theme.title || 'CHUYẾN TÀU THANH XUÂN',
         themeMonth: theme.month || 'CHỦ ĐIỂM THÁNG',
-        logoUrl: c.school?.logo_url || '/logo-truong-thcs-Tan-Hai.jpg',
+        logoUrl: c.school?.logo_url || '/logo-truong-thcs-Tan-Hai.webp',
       },
     };
   },

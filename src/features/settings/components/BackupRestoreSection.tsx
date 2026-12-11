@@ -10,6 +10,7 @@ import {
 } from '../services/backupService';
 import { backupSnapshotService } from '../services/backupSnapshotService';
 import { RestoreConfirmModal } from './RestoreConfirmModal';
+import { confirmDialog } from '../../../services/feedbackService';
 
 interface BackupRestoreSectionProps {
   classId: string;
@@ -133,7 +134,7 @@ export const BackupRestoreSection: React.FC<BackupRestoreSectionProps> = ({
   // 5. Xử lý hoàn tác về trạng thái trước lần nạp (Undo Restore)
   const handleUndoRestore = async () => {
     if (!activeSnapshot) return;
-    const confirmUndo = window.confirm(
+    const confirmUndo = await confirmDialog(
       `Thầy có chắc chắn muốn hoàn tác về trạng thái lớp lúc ${new Date(activeSnapshot.timestamp).toLocaleTimeString('vi-VN')} ngày ${new Date(activeSnapshot.timestamp).toLocaleDateString('vi-VN')} không?`
     );
     if (!confirmUndo) return;

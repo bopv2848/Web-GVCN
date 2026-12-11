@@ -3,6 +3,7 @@ import { studentService } from '../../students/services/studentService';
 import { CLASS_6A6_ID, DEFAULT_CLASS_6A6_STUDENTS, DEFAULT_GROUPS_6A6 } from '../../students/constants/defaultClass6A6Students';
 import { sortVietnameseList } from '../../../utils/vietnameseNameSort';
 import { sandboxService } from '../../sandbox/services/sandboxService';
+import { offlineSyncService } from '../../../services/offlineSyncService';
 import type {
   AttendanceSession,
   AttendanceRecord,
@@ -415,8 +416,12 @@ export const attendanceService = {
           })
           .eq('id', recordId);
       } catch {
-        // Supabase offline
+        // Supabase offline -> Đưa vào hàng đợi Background Sync
+        offlineSyncService.enqueueAttendanceUpdate(recordId, status, note);
       }
+    } else {
+      // Nếu recordId chưa có UUID hợp lệ trên Supabase (phiên offline), đưa vào hàng đợi
+      offlineSyncService.enqueueAttendanceUpdate(recordId, status, note);
     }
 
     // Đồng bộ localStorage

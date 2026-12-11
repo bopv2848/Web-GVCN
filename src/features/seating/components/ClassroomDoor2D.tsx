@@ -25,7 +25,7 @@ export const ClassroomDoorArrowSVG: React.FC<ClassroomDoorArrowSVGProps> = ({
   const strokeWidth = isMonochrome ? '3' : '2.5';
 
   let isPointingLeft = isPointingLeftProp ?? true;
-  if (doorAngle !== undefined) {
+  if (doorAngle !== undefined && isPointingLeftProp === undefined) {
     const norm = ((doorAngle % 360) + 360) % 360;
     isPointingLeft = norm >= 135 && norm < 315;
   }
@@ -47,16 +47,8 @@ export const ClassroomDoorArrowSVG: React.FC<ClassroomDoorArrowSVGProps> = ({
             strokeLinejoin="round"
             strokeLinecap="round"
           />
-          {doorAngle !== undefined && (
-            <g transform="translate(133, 20)">
-              <circle r="6" fill={isMonochrome ? '#ffffff' : '#f8fafc'} stroke={strokeColor} strokeWidth="1.5" />
-              <g transform={`rotate(${doorAngle})`}>
-                <path d="M 0 -4.5 L 2.8 3 L 0 1.5 L -2.8 3 Z" fill={strokeColor} />
-              </g>
-            </g>
-          )}
           <text
-            x={doorAngle !== undefined ? "75" : "85"}
+            x="87"
             y="24.5"
             textAnchor="middle"
             className={`font-serif font-black text-sm select-none pointer-events-none ${textColor}`}
@@ -76,16 +68,8 @@ export const ClassroomDoorArrowSVG: React.FC<ClassroomDoorArrowSVGProps> = ({
             strokeLinejoin="round"
             strokeLinecap="round"
           />
-          {doorAngle !== undefined && (
-            <g transform="translate(17, 20)">
-              <circle r="6" fill={isMonochrome ? '#ffffff' : '#f8fafc'} stroke={strokeColor} strokeWidth="1.5" />
-              <g transform={`rotate(${doorAngle})`}>
-                <path d="M 0 -4.5 L 2.8 3 L 0 1.5 L -2.8 3 Z" fill={strokeColor} />
-              </g>
-            </g>
-          )}
           <text
-            x={doorAngle !== undefined ? "75" : "65"}
+            x="63"
             y="24.5"
             textAnchor="middle"
             className={`font-serif font-black text-sm select-none pointer-events-none ${textColor}`}
@@ -105,10 +89,8 @@ export const ClassroomDoor2D: React.FC<ClassroomDoor2DProps> = ({
   isInteractive = true,
 }) => {
   const doorPosition: DoorPosition = elementsConfig?.doorPosition || 'right';
-  const doorAngle = elementsConfig?.doorAngle ?? 180;
-
-  // Hướng mũi tên: Góc từ 90 đến 269 độ là hướng sang Trái (⇦), còn lại là hướng sang Phải (⇨)
-  const isPointingLeft = doorAngle >= 90 && doorAngle < 270;
+  // Hướng mũi tên tự động chuẩn xác theo vị trí cửa (Ở bên Phải hướng vào Trái ⇦, ở bên Trái hướng vào Phải ⇨)
+  const isPointingLeft = doorPosition === 'right';
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -200,12 +182,6 @@ export const ClassroomDoor2D: React.FC<ClassroomDoor2DProps> = ({
       onUpdateElementsConfig?.({ doorPosition: target });
       return;
     }
-
-    // Nhấp chuột tại chỗ (không kéo) -> Xoay đổi chiều mũi tên
-    if (!wasDragging && absDeltaX <= 5) {
-      const newAngle = isPointingLeft ? 0 : 180;
-      onUpdateElementsConfig?.({ doorAngle: newAngle });
-    }
   };
 
   const handlePointerCancel = (e: React.PointerEvent) => {
@@ -220,13 +196,6 @@ export const ClassroomDoor2D: React.FC<ClassroomDoor2DProps> = ({
     setIsDragging(false);
     setDragOffset(0);
     setDragTargetZone(null);
-  };
-
-  const handleRotateClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!isInteractive || !onUpdateElementsConfig) return;
-    const newAngle = isPointingLeft ? 0 : 180;
-    onUpdateElementsConfig({ doorAngle: newAngle });
   };
 
   return (
@@ -280,9 +249,6 @@ export const ClassroomDoor2D: React.FC<ClassroomDoor2DProps> = ({
           } else if (e.key === 'ArrowRight' && doorPosition !== 'right') {
             e.preventDefault();
             onUpdateElementsConfig({ doorPosition: 'right' });
-          } else if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onUpdateElementsConfig({ doorAngle: isPointingLeft ? 0 : 180 });
           }
         }}
         style={{
@@ -300,24 +266,11 @@ export const ClassroomDoor2D: React.FC<ClassroomDoor2DProps> = ({
           isInteractive
             ? `Cửa Ra Vào (${
                 doorPosition === 'left' ? 'Hành lang Trái' : 'Hành lang Phải'
-              }): Kéo thả sang Trái / Phải để đổi vị trí • Nhấp chuột để xoay đổi chiều mũi tên`
+              }): Kéo thả sang Trái / Phải để đổi vị trí cửa`
             : undefined
         }
       >
-        <ClassroomDoorArrowSVG isPointingLeft={isPointingLeft} doorAngle={doorAngle} />
-
-        {/* Nút xoay nhanh nhỏ ở góc */}
-        {isInteractive && (
-          <button
-            type="button"
-            onClick={handleRotateClick}
-            className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-white border border-slate-300 rounded-full flex items-center justify-center text-[10px] text-slate-700 shadow-xs hover:bg-slate-100 hover:text-black cursor-pointer opacity-80 hover:opacity-100"
-            title="Đổi chiều mũi tên (Trái ⇦ ↔ Phải ⇨)"
-            aria-label="Xoay hướng mũi tên"
-          >
-            🔄
-          </button>
-        )}
+        <ClassroomDoorArrowSVG isPointingLeft={isPointingLeft} />
       </div>
     </div>
   );

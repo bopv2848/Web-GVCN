@@ -3,6 +3,8 @@ import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import type { SeatingPrintCustomHeader } from '../hooks/useSeatingPrintConfig';
 import { getStudentPrintFontSize, splitStudentName } from '../utils/seatingPrintNameUtils';
+import { formatPhoneNumber, type PhoneDisplayFormat } from '../utils/seatingPhoneUtils';
+import { resolveAisleTitle } from '../utils/seatingAisleUtils';
 import type { ClassroomElementsConfig } from '../../../types/seating';
 import { ClassroomDoorArrowSVG } from './ClassroomDoor2D';
 
@@ -18,6 +20,7 @@ interface SeatingPrintModalProps {
   totalStudents?: number;
   femaleStudents?: number;
   elementsConfig?: ClassroomElementsConfig;
+  userPhone?: string;
 }
 
 export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
@@ -32,6 +35,7 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
   totalStudents,
   femaleStudents,
   elementsConfig,
+  userPhone,
 }) => {
   const doorPos = headerConfig.doorPosition || elementsConfig?.doorPosition || 'right';
   const doorAngle = headerConfig.doorAngle ?? elementsConfig?.doorAngle ?? 180;
@@ -148,18 +152,85 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
               />
             </div>
 
-            {/* Năm học */}
+            {/* SĐT */}
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
-                Năm học:
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-bold text-slate-700">
+                  SĐT:
+                </label>
+                {userPhone && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const fmt = headerConfig.phoneFormat || 'dots';
+                      onUpdateHeaderConfig({ phoneNumber: formatPhoneNumber(userPhone, fmt) });
+                    }}
+                    className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                    title={`Điền SĐT từ Hồ sơ cá nhân (${userPhone})`}
+                  >
+                    <span>👤</span> Lấy từ Hồ sơ ({formatPhoneNumber(userPhone, 'dots')})
+                  </button>
+                )}
+              </div>
               <input
                 type="text"
-                value={headerConfig.academicYear}
-                onChange={(e) => onUpdateHeaderConfig({ academicYear: e.target.value })}
-                placeholder="Ví dụ: 2026 - 2027"
+                value={headerConfig.phoneNumber ?? ''}
+                onChange={(e) => onUpdateHeaderConfig({ phoneNumber: e.target.value })}
+                placeholder="Ví dụ: 0866.732.848 hoặc 0866 732 848"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/30 font-medium text-slate-900 bg-white"
               />
+              {/* Tùy chọn định dạng hiển thị SĐT (Dấu chấm, Khoảng cách, Viết liền) */}
+              <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+                <span className="text-[11px] text-slate-500 font-semibold">Định dạng SĐT:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextFmt: PhoneDisplayFormat = 'dots';
+                    const newPhone = formatPhoneNumber(headerConfig.phoneNumber, nextFmt);
+                    onUpdateHeaderConfig({ phoneFormat: nextFmt, phoneNumber: newPhone });
+                  }}
+                  className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border transition-all cursor-pointer ${
+                    (headerConfig.phoneFormat === 'dots' || !headerConfig.phoneFormat)
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-300'
+                  }`}
+                  title="Định dạng dấu chấm cách 3 số (0866.732.848)"
+                >
+                  0866.732.848 (Chấm)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextFmt: PhoneDisplayFormat = 'spaces';
+                    const newPhone = formatPhoneNumber(headerConfig.phoneNumber, nextFmt);
+                    onUpdateHeaderConfig({ phoneFormat: nextFmt, phoneNumber: newPhone });
+                  }}
+                  className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border transition-all cursor-pointer ${
+                    headerConfig.phoneFormat === 'spaces'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-300'
+                  }`}
+                  title="Định dạng khoảng cách cách 3 số (0866 732 848)"
+                >
+                  0866 732 848 (Khoảng cách)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextFmt: PhoneDisplayFormat = 'raw';
+                    const newPhone = formatPhoneNumber(headerConfig.phoneNumber, nextFmt);
+                    onUpdateHeaderConfig({ phoneFormat: nextFmt, phoneNumber: newPhone });
+                  }}
+                  className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border transition-all cursor-pointer ${
+                    headerConfig.phoneFormat === 'raw'
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-300'
+                  }`}
+                  title="Định dạng viết liền (0866732848)"
+                >
+                  0866732848 (Liền)
+                </button>
+              </div>
             </div>
 
             {/* Tiêu đề bản in */}
@@ -190,16 +261,16 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
               />
             </div>
 
-            {/* Ghi chú / Chế độ */}
+            {/* Năm học */}
             <div className="md:col-span-2">
               <label className="block font-bold text-slate-700 mb-1">
-                Chế độ / Ghi chú ban hành:
+                Năm học:
               </label>
               <input
                 type="text"
-                value={headerConfig.modeNote}
-                onChange={(e) => onUpdateHeaderConfig({ modeNote: e.target.value })}
-                placeholder="Ví dụ: Chế độ: Chỗ ngồi cố định hoặc Áp dụng Học kỳ I..."
+                value={headerConfig.academicYear}
+                onChange={(e) => onUpdateHeaderConfig({ academicYear: e.target.value })}
+                placeholder="Ví dụ: 2026 - 2027"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/30 font-medium text-slate-900 bg-white"
               />
             </div>
@@ -282,11 +353,41 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500">
-                      Hiển thị huy hiệu ban cán sự lớp dưới tên học sinh. Bỏ chọn nếu Thầy muốn bản in tinh giản, tên học sinh to và thoáng hơn.
+                      Hiển thị huy hiệu ban cán sự lớp (LT, TT, TP...). Bỏ chọn nếu Thầy muốn bản in tinh giản, tên học sinh to và thoáng hơn.
                     </p>
                   </div>
                 </div>
               </div>
+
+              {headerConfig.showRoleBadges !== false && (
+                <div className="mt-1 pl-13 sm:pl-14 flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-700">Vị trí chức vụ:</span>
+                  <div className="inline-flex rounded-lg border border-slate-300 p-0.5 bg-slate-100 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateHeaderConfig({ roleBadgePosition: 'below_name' })}
+                      className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition-all cursor-pointer ${
+                        headerConfig.roleBadgePosition !== 'top_right'
+                          ? 'bg-white text-blue-700 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      👇 Dưới tên học sinh (Chính giữa)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateHeaderConfig({ roleBadgePosition: 'top_right' })}
+                      className={`px-2.5 py-1 rounded-md font-bold text-[11px] transition-all cursor-pointer ${
+                        headerConfig.roleBadgePosition === 'top_right'
+                          ? 'bg-white text-blue-700 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      ↗️ Góc trên bên phải
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Tùy chọn In Mũi tên Cửa Ra Vào trên bản in A4 / PDF (Vị trí & Hướng mở cửa) */}
@@ -511,6 +612,241 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Tùy chọn Tiêu đề Cột Dãy / Tổ trên bản in (DÃY TỔ 1 vs DÃY 1 vs TỔ 1) */}
+            <div className="md:col-span-2 pt-2.5 border-t border-slate-200/80 space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <span>🏷️</span>
+                      <span>Tiêu đề Dãy / Tổ bàn học</span>
+                    </span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded border bg-blue-50 text-blue-700 border-blue-200">
+                      {headerConfig.aisleHeaderFormat === 'day_only'
+                        ? 'DÃY 1, 2, 3, 4 (Ẩn chữ Tổ)'
+                        : headerConfig.aisleHeaderFormat === 'to_only'
+                        ? 'TỔ 1, 2, 3, 4 (Ẩn chữ Dãy)'
+                        : 'DÃY TỔ 1, 2, 3, 4 (Kết hợp)'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Linh hoạt hiển thị hoặc ẩn chữ &quot;TỔ&quot; theo thói quen gọi của từng trường học.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ aisleHeaderFormat: 'day_to' })}
+                    className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      (headerConfig.aisleHeaderFormat === 'day_to' || !headerConfig.aisleHeaderFormat)
+                        ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Hiển thị kết hợp cả Dãy và Tổ (VD: DÃY TỔ 1)"
+                  >
+                    <span>DÃY TỔ</span>
+                    <span className="text-[9px] font-semibold opacity-70">DÃY TỔ 1</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ aisleHeaderFormat: 'day_only' })}
+                    className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      headerConfig.aisleHeaderFormat === 'day_only'
+                        ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Chỉ hiển thị Dãy, ẩn chữ Tổ (VD: DÃY 1, DÃY 2...)"
+                  >
+                    <span>CHỈ DÃY</span>
+                    <span className="text-[9px] font-semibold opacity-70">DÃY 1</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ aisleHeaderFormat: 'to_only' })}
+                    className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      headerConfig.aisleHeaderFormat === 'to_only'
+                        ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Chỉ hiển thị Tổ, ẩn chữ Dãy (VD: TỔ 1, TỔ 2...)"
+                  >
+                    <span>CHỈ TỔ</span>
+                    <span className="text-[9px] font-semibold opacity-70">TỔ 1</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Tùy chọn Thứ tự & Vị trí Dãy 1 (Theo Cửa, Trái sang Phải, Phải sang Trái, Tự chọn) */}
+            <div className="md:col-span-2 pt-2.5 border-t border-slate-200/80 space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <span>🔢</span>
+                      <span>Thứ tự & Vị trí Dãy 1</span>
+                    </span>
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded border bg-blue-50 text-blue-700 border-blue-200">
+                      {headerConfig.aisleNumberingMode === 'left_to_right'
+                        ? 'Trái ➔ Phải (1 ➔ 4)'
+                        : headerConfig.aisleNumberingMode === 'right_to_left'
+                        ? 'Phải ➔ Trái (4 ➔ 1)'
+                        : headerConfig.aisleNumberingMode === 'custom'
+                        ? 'Tùy chọn từng dãy'
+                        : `Theo Cửa (${doorPos === 'left' ? 'Dãy 1 bên Trái' : 'Dãy 1 bên Phải'})`}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {headerConfig.aisleNumberingMode === 'custom'
+                      ? 'Chọn số thứ tự cho từng cột bàn học bên dưới:'
+                      : headerConfig.aisleNumberingMode === 'left_to_right'
+                      ? 'Cột 1 là Dãy 1 (bên Trái) ➔ Cột 4 là Dãy 4 (bên Phải).'
+                      : headerConfig.aisleNumberingMode === 'right_to_left'
+                      ? 'Cột 4 là Dãy 1 (bên Phải) ➔ Cột 1 là Dãy 4 (bên Trái).'
+                      : `Mặc định theo Cửa: Cửa đang ở ${doorPos === 'left' ? 'Bên Trái' : 'Bên Phải'} ➔ Cột ${doorPos === 'left' ? 'Trái (Cột 1)' : 'Phải (Cột 4)'} tự động là Dãy 1.`
+                    }
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ aisleNumberingMode: 'auto_door' })}
+                    className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      (headerConfig.aisleNumberingMode === 'auto_door' || !headerConfig.aisleNumberingMode)
+                        ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Dãy 1 luôn nằm ngay cửa ra vào (Cửa bên nào thì Dãy 1 bên đó)"
+                  >
+                    <span>🚪 Theo Cửa</span>
+                    <span className="text-[9px] font-semibold opacity-70">
+                      {doorPos === 'left' ? '1 ➔ 4' : '4 ➔ 1'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ aisleNumberingMode: 'left_to_right' })}
+                    className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      headerConfig.aisleNumberingMode === 'left_to_right'
+                        ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Cột ngoài cùng bên Trái là Dãy 1, sang Phải là Dãy 2, 3, 4"
+                  >
+                    <span>⬅️ Trái ➔ Phải</span>
+                    <span className="text-[9px] font-semibold opacity-70">1 ➔ 4</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onUpdateHeaderConfig({ aisleNumberingMode: 'right_to_left' })}
+                    className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      headerConfig.aisleNumberingMode === 'right_to_left'
+                        ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Cột ngoài cùng bên Phải là Dãy 1, sang Trái là Dãy 2, 3, 4"
+                  >
+                    <span>➡️ Phải ➔ Trái</span>
+                    <span className="text-[9px] font-semibold opacity-70">4 ➔ 1</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const currentCustom = headerConfig.customAisleNumbers || {
+                        0: doorPos === 'left' ? 1 : 4,
+                        1: doorPos === 'left' ? 2 : 3,
+                        2: doorPos === 'left' ? 3 : 2,
+                        3: doorPos === 'left' ? 4 : 1,
+                      };
+                      onUpdateHeaderConfig({
+                        aisleNumberingMode: 'custom',
+                        customAisleNumbers: currentCustom,
+                      });
+                    }}
+                    className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      headerConfig.aisleNumberingMode === 'custom'
+                        ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-300'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Tùy chọn tự do từng dãy theo ý giáo viên"
+                  >
+                    <span>✏️ Tùy chọn</span>
+                    <span className="text-[9px] font-semibold opacity-70">Tự gán số</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Bảng chọn số thủ công khi chọn chế độ 'custom' */}
+              {headerConfig.aisleNumberingMode === 'custom' && (
+                <div className="p-2.5 rounded-xl bg-slate-100/90 border border-slate-300 space-y-2 mt-1">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-700">
+                      Chọn số thứ tự cho từng cột bàn học:
+                    </span>
+                    <div className="flex items-center gap-1.5 text-[10px]">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateHeaderConfig({ customAisleNumbers: { 0: 1, 1: 2, 2: 3, 3: 4 } })}
+                        className="text-blue-600 hover:underline font-bold"
+                      >
+                        1-2-3-4
+                      </button>
+                      <span>•</span>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateHeaderConfig({ customAisleNumbers: { 0: 4, 1: 3, 2: 2, 3: 1 } })}
+                        className="text-blue-600 hover:underline font-bold"
+                      >
+                        4-3-2-1
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2">
+                    {[0, 1, 2, 3].map((colIdx) => {
+                      const curVal = Number(headerConfig.customAisleNumbers?.[colIdx] ?? (colIdx + 1));
+                      return (
+                        <div
+                          key={colIdx}
+                          className="bg-white p-2 rounded-lg border border-slate-200 flex flex-col items-center gap-1 text-center"
+                        >
+                          <span className="text-[10px] font-bold text-slate-500">
+                            Cột {colIdx + 1} {colIdx === 0 ? '(Trái)' : colIdx === 3 ? '(Phải)' : ''}
+                          </span>
+                          <select
+                            aria-label={`Chọn số dãy cho Cột ${colIdx + 1}`}
+                            value={curVal}
+                            onChange={(e) => {
+                              const nextVal = parseInt(e.target.value, 10);
+                              const updated = {
+                                ...(headerConfig.customAisleNumbers || { 0: 1, 1: 2, 2: 3, 3: 4 }),
+                                [colIdx]: nextVal,
+                              };
+                              onUpdateHeaderConfig({ customAisleNumbers: updated });
+                            }}
+                            className="w-full text-xs font-black py-1 px-1 rounded border border-slate-300 bg-slate-50 text-center font-serif cursor-pointer focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          >
+                            {[1, 2, 3, 4].map((num) => (
+                              <option key={num} value={num}>
+                                Dãy {num}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -747,33 +1083,52 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                   {headerConfig.title || 'SƠ ĐỒ CHỖ NGỒI HỌC SINH'}
                 </h2>
                 <p className="text-[11px] font-bold text-slate-700 leading-tight mt-0.5">
-                  GVCN: {headerConfig.teacherName} • Năm học: {headerConfig.academicYear}
+                  GVCN: {headerConfig.teacherName}
+                  {(() => {
+                    const rawP = headerConfig.phoneNumber?.trim();
+                    if (!rawP) return '';
+                    const fmtP = formatPhoneNumber(rawP, headerConfig.phoneFormat || 'dots');
+                    return ` • ${fmtP.toLowerCase().startsWith('sđt') || fmtP.toLowerCase().startsWith('đt') ? fmtP : `SĐT: ${fmtP}`}`;
+                  })()}
                 </p>
-                <p className={`text-[9.5px] leading-tight ${
-                  headerConfig.colorMode === 'monochrome' ? 'text-slate-800 font-bold' : 'text-slate-500 font-semibold'
+                <p className={`text-[10px] leading-tight mt-0.5 ${
+                  headerConfig.colorMode === 'monochrome' ? 'text-slate-800 font-bold' : 'text-slate-600 font-bold'
                 }`}>
-                  {headerConfig.modeNote}
+                  {headerConfig.academicYear?.trim().toLowerCase().startsWith('năm học')
+                    ? headerConfig.academicYear.trim()
+                    : `Năm học: ${headerConfig.academicYear || '2026 - 2027'}`}
                 </p>
               </div>
             </div>
 
             {/* Mẫu thử nghiệm hiển thị tên học sinh (đồng bộ 2 dòng: chữ lót + tên ở hàng 2) */}
             <div className="mt-2.5 pt-2 border-t border-slate-200 grid grid-cols-2 gap-2 text-center">
-              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-col items-center justify-center">
+              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-col items-center justify-center relative">
                 <span className="text-[9px] text-slate-400 font-semibold mb-0.5">Mẫu tên tiêu chuẩn (4 từ):</span>
                 {(() => {
                   const s1 = splitStudentName('Nguyễn Hoàng Anh Tuấn', headerConfig.nameCase);
+                  const isTopRight = headerConfig.roleBadgePosition === 'top_right';
                   return (
                     <div
                       style={{
                         fontFamily: "'Times New Roman', Times, Georgia, serif",
                         fontSize: `${headerConfig.fontSize || 14}px`,
                       }}
-                      className="font-bold leading-tight flex flex-col items-center justify-center"
+                      className="font-bold leading-tight flex flex-col items-center justify-center relative w-full"
                     >
+                      {headerConfig.showRoleBadges !== false && isTopRight && (
+                        <span className={`absolute top-0 right-0 px-1 py-0.5 rounded text-[8px] leading-none inline-flex items-center gap-0.5 font-bold ${
+                          headerConfig.colorMode === 'monochrome'
+                            ? 'bg-slate-200 text-black shadow-[0_0_0_1px_rgba(15,23,42,0.9)]'
+                            : 'bg-amber-100 text-amber-950 shadow-[0_0_0_1px_rgba(217,119,6,0.7)]'
+                        }`}>
+                          <span>👑</span>
+                          <span>LT</span>
+                        </span>
+                      )}
                       <span className="block leading-tight">{s1.firstLine}</span>
                       <span className="block leading-tight">{s1.secondLine}</span>
-                      {headerConfig.showRoleBadges !== false && (
+                      {headerConfig.showRoleBadges !== false && !isTopRight && (
                         <span className={`mt-1 px-1.5 py-0.5 rounded text-[8.5px] leading-none inline-flex items-center gap-0.5 font-bold ${
                           headerConfig.colorMode === 'monochrome'
                             ? 'bg-slate-200 text-black shadow-[0_0_0_1px_rgba(15,23,42,0.9)]'
@@ -806,6 +1161,45 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
                     </div>
                   );
                 })()}
+              </div>
+            </div>
+
+            {/* Xem trước tiêu đề các Dãy bàn học */}
+            <div className={`mt-2.5 pt-2 border-t ${
+              headerConfig.colorMode === 'monochrome' ? 'border-slate-900' : 'border-slate-200'
+            }`}>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[9px] text-slate-400 font-semibold">Xem trước tiêu đề 4 Dãy / Tổ trên bản in:</span>
+                <span className="text-[9px] text-blue-600 font-bold">
+                  {headerConfig.aisleHeaderFormat === 'day_only' ? 'Đang ẩn chữ "TỔ"' : headerConfig.aisleHeaderFormat === 'to_only' ? 'Đang ẩn chữ "DÃY"' : 'Đầy đủ Dãy & Tổ'}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1 text-center">
+                {['TỔ 1', 'TỔ 2', 'TỔ 3', 'TỔ 4'].map((col, idx) => (
+                  <div
+                    key={col}
+                    className={`py-1 px-1 rounded text-[10px] font-black border leading-none ${
+                      headerConfig.colorMode === 'monochrome'
+                        ? 'bg-slate-100 border-slate-900 text-black'
+                        : idx === 0
+                        ? 'bg-blue-100/90 border-blue-400 text-blue-950'
+                        : idx === 1
+                        ? 'bg-emerald-100/90 border-emerald-400 text-emerald-950'
+                        : idx === 2
+                        ? 'bg-amber-100/90 border-amber-400 text-amber-950'
+                        : 'bg-rose-100/90 border-rose-400 text-rose-950'
+                    }`}
+                  >
+                    {resolveAisleTitle(col, {
+                      aisleIndex: idx,
+                      totalAisles: 4,
+                      format: headerConfig.aisleHeaderFormat,
+                      numberingMode: headerConfig.aisleNumberingMode,
+                      doorPosition: doorPos,
+                      customAisleNumbers: headerConfig.customAisleNumbers,
+                    })}
+                  </div>
+                ))}
               </div>
             </div>
 
@@ -862,9 +1256,9 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-slate-200">
           <div className="text-[11px] text-slate-500 font-medium">
             {headerConfig.colorMode === 'monochrome' ? (
-              <>💡 Mẹo máy in Canon 2900: Đã cấu hình phông chữ <strong className="text-slate-800">Times New Roman cỡ {headerConfig.fontSize || 14}pt {headerConfig.nameCase === 'uppercase' ? '(Viết Hoa)' : ''}</strong>, tự động xuống dòng hiển thị trọn vẹn 100% họ tên học sinh và viền nét đậm rõ ràng.</>
+              <>💡 Mẹo máy in Canon 2900: Đã cấu hình phông chữ <strong className="text-slate-800">Times New Roman cỡ {headerConfig.fontSize || 14}pt {headerConfig.nameCase === 'uppercase' ? '(Viết Hoa)' : ''}</strong>, tự động xuống dòng hiển thị trọn vẹn 100% họ tên học sinh. Thầy có thể in trực tiếp hoặc lưu file PDF để gửi Zalo.</>
             ) : (
-              <>💡 Mẹo in màu: Phông chữ <strong className="text-slate-800">Times New Roman cỡ {headerConfig.fontSize || 14}pt {headerConfig.nameCase === 'uppercase' ? '(Viết Hoa)' : ''}</strong> chuẩn thể thức hành chính, tự động xuống hàng tên học sinh. Khi in, chọn <strong className="text-slate-800">Khổ ngang (Landscape)</strong>.</>
+              <>💡 Mẹo in ấn: Phông chữ <strong className="text-slate-800">Times New Roman cỡ {headerConfig.fontSize || 14}pt {headerConfig.nameCase === 'uppercase' ? '(Viết Hoa)' : ''}</strong> chuẩn thể thức hành chính. Thầy có thể in trực tiếp hoặc lưu file PDF để gửi Zalo.</>
             )}
           </div>
           <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
@@ -878,27 +1272,29 @@ export const SeatingPrintModal: React.FC<SeatingPrintModalProps> = ({
               Đóng
             </Button>
 
+            {/* Tùy chọn phụ: Tải tệp PDF trực tiếp về máy không cần qua hộp thoại in */}
             <Button
               type="button"
-              variant="primary"
+              variant="outline"
               size="md"
               onClick={onExportPdf}
               isLoading={isExportingPdf}
-              className="text-xs font-black shadow-md shadow-primary/20 bg-emerald-600 hover:bg-emerald-700 text-white"
-              title="Tải trực tiếp file PDF A4 sắc nét gửi Zalo"
+              className="text-xs font-black border-slate-300 text-slate-800 hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-300 shadow-2xs flex items-center gap-1.5"
+              title="Tải trực tiếp tệp PDF A4 sắc nét về máy (tiện gửi Zalo cho phụ huynh và Ban Giám Hiệu)"
             >
               <span>📥</span>
-              <span>XUẤT FILE PDF A4</span>
+              <span>Tải tệp PDF A4</span>
             </Button>
 
+            {/* Nút hành động chính: In ngay A4 */}
             <Button
               type="button"
               variant="primary"
               size="md"
               onClick={handlePrint}
               disabled={isExportingPdf}
-              className="text-xs font-black shadow-md shadow-primary/20"
-              title="Mở hộp thoại in của trình duyệt"
+              className="text-xs font-black shadow-md shadow-primary/20 flex items-center gap-1.5"
+              title="Mở hộp thoại in của trình duyệt hoặc Lưu dạng PDF"
             >
               <span>🖨️</span>
               <span>IN NGAY (CTRL+P)</span>

@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Button } from '../../../components/common/Button';
 import { SeatingZoomControl } from './SeatingZoomControl';
 import type { SeatingMedicalAnalysis } from '../../../types/seating';
-import { pdfExportService } from '../../reports/services/pdfExportService';
 
 interface SeatingToolbarProps {
   isMedicalMode: boolean;
@@ -77,29 +76,6 @@ export const SeatingToolbar: React.FC<SeatingToolbarProps> = ({
   onSaveCurrentWeekAsBase,
   onOpenPrintModal,
 }) => {
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
-
-  const handleExportPdf = async () => {
-    const printEl = document.getElementById('seating-print-layout');
-    if (!printEl) {
-      alert('Không tìm thấy sơ đồ lớp để xuất PDF');
-      return;
-    }
-
-    setIsExportingPdf(true);
-    try {
-      await pdfExportService.exportToPdf(printEl, {
-        fileName: `So_Do_Cho_Ngoi_Lop_6A6_${new Date().toISOString().slice(0, 10)}.pdf`,
-        orientation: 'landscape',
-      });
-    } catch (err) {
-      console.error('Lỗi xuất PDF sơ đồ lớp:', err);
-      alert('Có lỗi xảy ra khi xuất PDF. Thầy có thể dùng nút IN SƠ ĐỒ LỚP A4 và chọn "Lưu dưới dạng PDF" của trình duyệt.');
-    } finally {
-      setIsExportingPdf(false);
-    }
-  };
-
   return (
     <div className="space-y-4 print:hidden">
       {/* 1. Header & Actions */}
@@ -360,65 +336,58 @@ export const SeatingToolbar: React.FC<SeatingToolbarProps> = ({
             />
           )}
 
-          {onOpenPresetsModal && (
-            <Button
-              type="button"
-              variant="outline"
-              size="md"
-              onClick={onOpenPresetsModal}
-              className="text-xs font-bold flex items-center gap-1.5 text-sky-700 bg-sky-50/80 border-sky-200 hover:bg-sky-100 hover:border-sky-300"
-              title="Quản lý và chuyển đổi các bản mẫu sơ đồ dự phòng (Ôn thi, học nhóm...)"
-            >
-              <span>📑</span>
-              <span>Bản Mẫu</span>
-              {presetsCount > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-sky-600 text-white text-[10px] font-black">
-                  {presetsCount}
+          {/* Cụm Tiện Ích Phòng Học: Bản Mẫu • Cấu Hình Bàn Ghế • In Sơ Đồ A4 */}
+          <div className="inline-flex items-center p-1 bg-slate-100/90 rounded-2xl border border-slate-200/90 shadow-2xs gap-1 max-w-full flex-wrap sm:flex-nowrap">
+            {onOpenPresetsModal && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={onOpenPresetsModal}
+                className="text-xs font-bold flex items-center gap-1.5 text-sky-700 bg-white hover:bg-sky-50 border-slate-200 hover:border-sky-300 shadow-2xs px-2.5 sm:px-3"
+                title="Quản lý và chuyển đổi các bản mẫu sơ đồ dự phòng (Ôn thi, học nhóm...)"
+              >
+                <span>📑</span>
+                <span className="hidden sm:inline">Bản Mẫu</span>
+                {presetsCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-sky-600 text-white text-[10px] font-black">
+                    {presetsCount}
+                  </span>
+                )}
+              </Button>
+            )}
+
+            {onOpenLayoutConfigModal && (
+              <Button
+                type="button"
+                variant="outline"
+                size="md"
+                onClick={onOpenLayoutConfigModal}
+                className="text-xs font-bold flex items-center gap-1.5 text-amber-900 bg-white hover:bg-amber-50 border-slate-200 hover:border-amber-300 shadow-2xs px-2.5 sm:px-3"
+                title="Tùy chỉnh số dãy bàn (3 hoặc 4 dãy) và số bàn mỗi dãy (4-7 bàn)"
+              >
+                <span>🏛️</span>
+                <span>Cấu Hình</span>
+                <span className="hidden xl:inline text-slate-500 font-normal">Bàn Ghế</span>
+                <span className="px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-950 text-[10px] font-black">
+                  {totalCols ? totalCols / 2 : 4}D • {totalRows || 6}B
                 </span>
-              )}
-            </Button>
-          )}
+              </Button>
+            )}
 
-          {onOpenLayoutConfigModal && (
             <Button
               type="button"
-              variant="outline"
+              variant="primary"
               size="md"
-              onClick={onOpenLayoutConfigModal}
-              className="text-xs font-bold flex items-center gap-1.5 text-amber-900 bg-amber-50/80 border-amber-300 hover:bg-amber-100 hover:border-amber-400 shadow-2xs"
-              title="Tùy chỉnh số dãy bàn (3 hoặc 4 dãy) và số bàn mỗi dãy (4-7 bàn)"
+              onClick={onOpenPrintModal || (() => window.print())}
+              className="text-xs font-black shadow-md shadow-primary/20 shrink-0 flex items-center gap-1.5 px-3"
+              title="Tùy chỉnh tiêu đề văn bản hành chính & In sơ đồ lớp A4"
             >
-              <span>🏛️</span>
-              <span>Cấu Hình Bàn Ghế</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-200/80 text-amber-950 text-[10px] font-black">
-                {totalCols ? totalCols / 2 : 4} Dãy • {totalRows || 6} Bàn
-              </span>
+              <span>🖨️</span>
+              <span className="hidden md:inline">IN SƠ ĐỒ LỚP A4</span>
+              <span className="inline md:hidden">IN SƠ ĐỒ A4</span>
             </Button>
-          )}
-
-          <Button
-            type="button"
-            variant="outline"
-            size="md"
-            onClick={onOpenPrintModal || handleExportPdf}
-            isLoading={isExportingPdf}
-            className="text-xs font-black border-slate-300 text-slate-800 hover:bg-slate-100 shadow-2xs"
-            title="Tùy chỉnh tiêu đề văn bản hành chính & Tải trực tiếp file PDF A4 khổ ngang sắc nét"
-          >
-            <span>📥</span>
-            <span>XUẤT PDF A4</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="primary"
-            size="md"
-            onClick={onOpenPrintModal || (() => window.print())}
-            className="text-xs font-black shadow-md shadow-primary/20"
-            title="Tùy chỉnh tiêu đề văn bản hành chính & In sơ đồ lớp A4"
-          >
-            🖨️ IN SƠ ĐỒ LỚP A4
-          </Button>
+          </div>
         </div>
       </div>
 

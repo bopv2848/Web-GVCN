@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { seatingService } from '../services/seatingService';
 import { seatingPresetService } from '../services/seatingPresetService';
 import { studentService } from '../../students/services/studentService';
 import { attendanceService } from '../../attendance/services/attendanceService';
+import { confirmDialog } from '../../../services/feedbackService';
 import type {
   SeatLayout,
   SeatAssignmentWithStudent,
@@ -19,7 +20,10 @@ export interface SourceSeatInfo {
   colIndex: number;
 }
 
-export const useSeatingManagement = (classId: string) => {
+export const useSeatingManagement = (
+  classId: string,
+  viewMode: '2d' | '3d' = '2d'
+) => {
   const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   // Ngày bắt đầu năm học tùy chỉnh
@@ -35,7 +39,15 @@ export const useSeatingManagement = (classId: string) => {
   );
 
   const [layout, setLayout] = useState<SeatLayout | null>(null);
-  const [assignments, setAssignments] = useState<SeatAssignmentWithStudent[]>([]);
+
+  // Quản lý riêng biệt 2 sơ đồ độc lập: 2D (Bảng phía dưới) và 3D (Bảng phía trên)
+  const [assignments2D, setAssignments2D] = useState<SeatAssignmentWithStudent[]>([]);
+  const [assignments3D, setAssignments3D] = useState<SeatAssignmentWithStudent[]>([]);
+
+  // Sơ đồ chỗ ngồi hiện hành phụ thuộc vào chế độ xem (2D hay 3D)
+  const assignments = useMemo(() => {
+    return viewMode === '3d' ? assignments3D : assignments2D;
+  }, [viewMode, assignments3D, assignments2D]);
 
   // Tùy chọn linh động: Cố định vs Đảo tuần chẵn/lẻ
   const [isRotationEnabled, setIsRotationEnabled] = useState<boolean>(() => {
@@ -64,7 +76,31 @@ export const useSeatingManagement = (classId: string) => {
   const [selectedSourceSeat, setSelectedSourceSeat] = useState<SourceSeatInfo | null>(null);
   const [draggedSeat, setDraggedSeat] = useState<SourceSeatInfo | null>(null);
   const [dragOverPos, setDragOverPos] = useState<{ r: number; c: number } | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastMessage, _setToastMessage] = useState<string | null>(null);
+  const toastTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const setToastMessage = useCallback((msg: string | null, duration = 3500) => {
+    if (toastTimeoutRef.current) {
+      clearTimeout(toastTimeoutRef.current);
+      toastTimeoutRef.current = null;
+    }
+    _setToastMessage(msg);
+    if (msg) {
+      toastTimeoutRef.current = setTimeout(() => {
+        _setToastMessage(null);
+        toastTimeoutRef.current = null;
+      }, duration);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimeoutRef.current) {
+        clearTimeout(toastTimeoutRef.current);
+        toastTimeoutRef.current = null;
+      }
+    };
+  }, []);
 
   // Lịch sử phục vụ tính năng Hoàn tác (Undo)
   const [undoSnapshot, setUndoSnapshot] = useState<SeatAssignmentWithStudent[] | null>(null);
@@ -102,8 +138,10 @@ export const useSeatingManagement = (classId: string) => {
       // Nếu lớp đã xóa sạch hoặc không còn học sinh nào -> Tự động làm mới lưới sơ đồ bàn học trống
       if (isClassCleared || students.length === 0) {
         setAllClassStudents([]);
-        setAssignments([]);
+        setAssignments2D([]);
+        setAssignments3D([]);
         localStorage.removeItem(`seating_assignments_${classId}`);
+        localStorage.removeItem(`seating_assignments_3d_${classId}`);
         const cloudConfig = await seatingService.getClassSeatingConfig(classId);
         setIsRotationEnabled(cloudConfig.rotationEnabled);
         setSchoolYearStartDate(cloudConfig.schoolYearStartDate);
@@ -111,14 +149,15 @@ export const useSeatingManagement = (classId: string) => {
         return;
       }
 
-      let assigns = await seatingService.getSeatAssignmentsWithStudents(currentLayout.id, classId);
+      // 1. Tải phân công chỗ ngồi cho Sơ đồ 2D
+      let assigns2D = await seatingService.getSeatAssignmentsWithStudents(currentLayout.id, classId);
 
       const savedLocal = localStorage.getItem(`seating_assignments_${classId}`);
-      if ((!assigns || assigns.length === 0 || !assigns.some((a) => !!a.student)) && savedLocal) {
+      if ((!assigns2D || assigns2D.length === 0 || !assigns2D.some((a) => !!a.student)) && savedLocal) {
         try {
           const parsed = JSON.parse(savedLocal);
           if (Array.isArray(parsed) && parsed.length > 0 && parsed.some((a: SeatAssignmentWithStudent) => !!a.student)) {
-            assigns = parsed;
+            assigns2D = parsed;
           }
         } catch {
           // Bỏ qua nếu dữ liệu lưu cũ lỗi cú pháp
@@ -127,23 +166,74 @@ export const useSeatingManagement = (classId: string) => {
 
       // Lọc sạch những phân công mà học sinh không còn tồn tại trong danh sách lớp thực tế
       const studentMap = new Map<string, Student>(students.map((s) => [s.id, s]));
-      assigns = (assigns || [])
+      assigns2D = (assigns2D || [])
         .filter((a) => studentMap.has(a.studentId))
         .map((a) => ({
           ...a,
           student: studentMap.get(a.studentId) || a.student,
         }));
 
-      const hasAnyStudent = assigns.some((a) => !!a.student);
-      if (assigns.length === 0 || !hasAnyStudent) {
-        assigns = await seatingService.seedDefaultAssignments(currentLayout.id, students);
+      const hasAnyStudent = assigns2D.some((a) => !!a.student);
+      if (assigns2D.length === 0 || !hasAnyStudent) {
+        assigns2D = await seatingService.seedDefaultAssignments(currentLayout.id, students);
       }
 
-      setAssignments(assigns);
-      if (assigns.length > 0) {
-        localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(assigns));
+      setAssignments2D(assigns2D);
+      if (assigns2D.length > 0) {
+        localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(assigns2D));
       } else {
         localStorage.removeItem(`seating_assignments_${classId}`);
+      }
+
+      // 2. Tải phân công chỗ ngồi độc lập cho Sơ đồ 3D (Ưu tiên Supabase Cloud, dự phòng LocalStorage)
+      let assigns3D: SeatAssignmentWithStudent[] = await seatingService.getSeatAssignments3DWithStudents(
+        currentLayout.id,
+        classId
+      );
+
+      // Nếu Cloud trống hoặc lỗi mạng/chưa có bảng, tải từ LocalStorage
+      if (!assigns3D || assigns3D.length === 0 || !assigns3D.some((a) => !!a.student)) {
+        const saved3D = localStorage.getItem(`seating_assignments_3d_${classId}`);
+        if (saved3D) {
+          try {
+            const parsed3D = JSON.parse(saved3D);
+            if (Array.isArray(parsed3D) && parsed3D.length > 0) {
+              assigns3D = parsed3D
+                .filter((a: SeatAssignmentWithStudent) => studentMap.has(a.studentId))
+                .map((a: SeatAssignmentWithStudent) => ({
+                  ...a,
+                  student: studentMap.get(a.studentId) || a.student,
+                }));
+            }
+          } catch {
+            // Bỏ qua nếu dữ liệu 3D lỗi cú pháp
+          }
+        }
+      }
+
+      // Lọc sạch những phân công mà học sinh không còn tồn tại trong danh sách lớp thực tế
+      assigns3D = (assigns3D || [])
+        .filter((a) => studentMap.has(a.studentId))
+        .map((a) => ({
+          ...a,
+          student: studentMap.get(a.studentId) || a.student,
+        }));
+
+      // Nếu 3D chưa từng lưu riêng (cả Cloud và LocalStorage đều trống), khởi tạo bản sao độc lập từ 2D và đồng bộ Cloud
+      const hasAny3DStudent = assigns3D.some((a) => !!a.student);
+      if ((assigns3D.length === 0 || !hasAny3DStudent) && assigns2D.length > 0) {
+        assigns3D = assigns2D.map((a) => ({
+          ...a,
+          id: a.id.includes('_3d') ? a.id : `${a.id}_3d`,
+        }));
+        seatingService.saveAllAssignments3D(currentLayout.id, assigns3D).catch(() => {});
+      }
+
+      setAssignments3D(assigns3D);
+      if (assigns3D.length > 0) {
+        localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(assigns3D));
+      } else {
+        localStorage.removeItem(`seating_assignments_3d_${classId}`);
       }
 
       const cloudConfig = await seatingService.getClassSeatingConfig(classId);
@@ -172,8 +262,10 @@ export const useSeatingManagement = (classId: string) => {
     const handleSeatingReset = (e: Event) => {
       const customEvt = e as CustomEvent<{ classId?: string }>;
       if (!customEvt.detail?.classId || customEvt.detail.classId === classId) {
-        setAssignments([]);
+        setAssignments2D([]);
+        setAssignments3D([]);
         localStorage.removeItem(`seating_assignments_${classId}`);
+        localStorage.removeItem(`seating_assignments_3d_${classId}`);
       }
     };
     window.addEventListener('gvcn:seating-reset', handleSeatingReset);
@@ -207,7 +299,7 @@ export const useSeatingManagement = (classId: string) => {
     return map;
   }, [epidemicAlert]);
 
-  // Ma trận tra cứu vị trí nhanh
+  // Ma trận tra cứu vị trí nhanh cho sơ đồ đang hiển thị (2D hoặc 3D)
   const assignmentGrid = useMemo(() => {
     const map = new Map<string, SeatAssignmentWithStudent>();
     displayedAssignments.forEach((a) => {
@@ -215,6 +307,19 @@ export const useSeatingManagement = (classId: string) => {
     });
     return map;
   }, [displayedAssignments]);
+
+  // Ma trận tra cứu vị trí dành riêng cho Sơ đồ 2D (luôn bảo toàn cho bản in A4 và đồng bộ chuẩn 2D)
+  const assignmentGrid2D = useMemo(() => {
+    const assignsToUse =
+      isRotationEnabled && activeWeekMode === 'even'
+        ? seatingService.rotateAssignments(assignments2D, layout?.cols || 8)
+        : assignments2D;
+    const map = new Map<string, SeatAssignmentWithStudent>();
+    assignsToUse.forEach((a) => {
+      map.set(`${a.rowIndex}_${a.colIndex}`, a);
+    });
+    return map;
+  }, [assignments2D, isRotationEnabled, activeWeekMode, layout?.cols]);
 
   // Cụm lây nhiễm bàn học
   const clusterDeskKeys = useMemo(() => {
@@ -230,7 +335,7 @@ export const useSeatingManagement = (classId: string) => {
     return set;
   }, [medicalAnalysis.clusters, displayedAssignments]);
 
-  // Logic Hoán Đổi & Di Chuyển Chỗ Ngồi
+  // Logic Hoán Đổi & Di Chuyển Chỗ Ngồi (Hoàn toàn độc lập giữa Sơ đồ 2D và Sơ đồ 3D)
   const executeSwapOrMove = async (
     source: SourceSeatInfo,
     targetRow: number,
@@ -243,44 +348,78 @@ export const useSeatingManagement = (classId: string) => {
     const sourceName = source.assignment.student?.fullName || 'Học sinh';
     const targetName = targetAssignment?.student?.fullName;
 
-    // Lưu snapshot hoàn tác trước khi đổi chỗ
-    setUndoSnapshot([...assignments]);
-    setUndoActionDescription(
-      targetName
-        ? `đổi chỗ em ${sourceName} ↔ ${targetName}`
-        : `chuyển em ${sourceName} sang Bàn ${targetRow + 1}`
-    );
-
-    const newAssignments = assignments.map((a) => {
-      if (a.id === source.assignment.id) {
-        return { ...a, rowIndex: targetRow, colIndex: targetCol };
-      }
-      if (targetAssignment && a.id === targetAssignment.id) {
-        return { ...a, rowIndex: source.rowIndex, colIndex: source.colIndex };
-      }
-      return a;
-    });
-
-    setAssignments(newAssignments);
-    localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(newAssignments));
-
-    if (targetName) {
-      setToastMessage(`🔄 Đã đổi chỗ giữa em ${sourceName} và em ${targetName}!`);
-    } else {
-      setToastMessage(`➡️ Đã chuyển em ${sourceName} sang Bàn ${targetRow + 1}!`);
-    }
-    setTimeout(() => setToastMessage(null), 3500);
-
-    try {
-      await seatingService.swapOrMoveSeats(
-        layout.id,
-        source.assignment,
-        targetRow,
-        targetCol,
-        targetAssignment
+    if (viewMode === '3d') {
+      // 1. Thao tác hoàn toàn độc lập trong Sơ đồ 3D - Giữ nguyên 100% sơ đồ 2D
+      setUndoSnapshot([...assignments3D]);
+      setUndoActionDescription(
+        targetName
+          ? `[3D] đổi chỗ em ${sourceName} ↔ ${targetName}`
+          : `[3D] chuyển em ${sourceName} sang Bàn ${targetRow + 1}`
       );
-    } catch (err) {
-      console.warn('Lưu vị trí lên Supabase (chưa chạy SQL RLS hoặc lỗi mạng), đã lưu vào bộ nhớ máy:', err);
+
+      const newAssignments3D = assignments3D.map((a) => {
+        if (a.id === source.assignment.id) {
+          return { ...a, rowIndex: targetRow, colIndex: targetCol };
+        }
+        if (targetAssignment && a.id === targetAssignment.id) {
+          return { ...a, rowIndex: source.rowIndex, colIndex: source.colIndex };
+        }
+        return a;
+      });
+
+      setAssignments3D(newAssignments3D);
+      localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(newAssignments3D));
+
+      try {
+        await seatingService.saveAllAssignments3D(layout.id, newAssignments3D);
+      } catch (err) {
+        console.warn('Lỗi lưu sơ đồ 3D lên Supabase Cloud:', err);
+      }
+
+      if (targetName) {
+        setToastMessage(`🔄 [Sơ đồ 3D] Đã đổi chỗ ${sourceName} ↔ ${targetName}! (Sơ đồ 2D được giữ nguyên)`);
+      } else {
+        setToastMessage(`➡️ [Sơ đồ 3D] Đã chuyển ${sourceName} sang Bàn ${targetRow + 1}! (Sơ đồ 2D được giữ nguyên)`);
+      }
+    } else {
+      // 2. Thao tác hoàn toàn độc lập trong Sơ đồ 2D - Giữ nguyên 100% sơ đồ 3D
+      setUndoSnapshot([...assignments2D]);
+      setUndoActionDescription(
+        targetName
+          ? `[2D] đổi chỗ em ${sourceName} ↔ ${targetName}`
+          : `[2D] chuyển em ${sourceName} sang Bàn ${targetRow + 1}`
+      );
+
+      const newAssignments2D = assignments2D.map((a) => {
+        if (a.id === source.assignment.id) {
+          return { ...a, rowIndex: targetRow, colIndex: targetCol };
+        }
+        if (targetAssignment && a.id === targetAssignment.id) {
+          return { ...a, rowIndex: source.rowIndex, colIndex: source.colIndex };
+        }
+        return a;
+      });
+
+      setAssignments2D(newAssignments2D);
+      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(newAssignments2D));
+
+      if (targetName) {
+        setToastMessage(`🔄 [Sơ đồ 2D] Đã đổi chỗ ${sourceName} ↔ ${targetName}! (Sơ đồ 3D được giữ nguyên)`);
+      } else {
+        setToastMessage(`➡️ [Sơ đồ 2D] Đã chuyển ${sourceName} sang Bàn ${targetRow + 1}! (Sơ đồ 3D được giữ nguyên)`);
+      }
+
+      try {
+        await seatingService.swapOrMoveSeats(
+          layout.id,
+          source.assignment,
+          targetRow,
+          targetCol,
+          targetAssignment
+        );
+      } catch (err) {
+        console.warn('Lưu vị trí 2D lên Supabase (chưa chạy SQL RLS hoặc lỗi mạng), đã lưu vào bộ nhớ máy:', err);
+      }
     }
   };
 
@@ -300,16 +439,17 @@ export const useSeatingManagement = (classId: string) => {
   const handleAssignBenchStudent = async (student: Student, targetRow: number, targetCol: number) => {
     if (!layout) return;
 
+    const currentAssigns = viewMode === '3d' ? assignments3D : assignments2D;
     // Lưu snapshot hoàn tác
-    setUndoSnapshot([...assignments]);
-    setUndoActionDescription(`xếp em ${student.fullName} vào Bàn ${targetRow + 1}`);
+    setUndoSnapshot([...currentAssigns]);
+    setUndoActionDescription(`[${viewMode.toUpperCase()}] xếp em ${student.fullName} vào Bàn ${targetRow + 1}`);
 
-    const existingAtTarget = assignments.find(
+    const existingAtTarget = currentAssigns.find(
       (a) => a.rowIndex === targetRow && a.colIndex === targetCol
     );
 
     const newAssignment: SeatAssignmentWithStudent = {
-      id: existingAtTarget ? existingAtTarget.id : `asg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: existingAtTarget ? existingAtTarget.id : `asg-${viewMode}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       layoutId: layout.id,
       studentId: student.id,
       rowIndex: targetRow,
@@ -320,24 +460,33 @@ export const useSeatingManagement = (classId: string) => {
     };
 
     // Loại bỏ vị trí cũ nếu trùng tọa độ
-    const filtered = assignments.filter(
+    const filtered = currentAssigns.filter(
       (a) => !(a.rowIndex === targetRow && a.colIndex === targetCol)
     );
     const nextAssignments = [...filtered, newAssignment];
 
-    setAssignments(nextAssignments);
-    localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(nextAssignments));
+    if (viewMode === '3d') {
+      setAssignments3D(nextAssignments);
+      localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(nextAssignments));
+      try {
+        await seatingService.saveAllAssignments3D(layout.id, nextAssignments);
+      } catch (err) {
+        console.warn('Lỗi lưu xếp chỗ 3D lên Supabase Cloud:', err);
+      }
+    } else {
+      setAssignments2D(nextAssignments);
+      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(nextAssignments));
+      try {
+        await seatingService.saveAllAssignments(layout.id, nextAssignments);
+      } catch (err) {
+        console.warn('Lỗi lưu xếp chỗ 2D từ hàng ghế chờ:', err);
+      }
+    }
+
     setSelectedBenchStudent(null);
     setDraggedBenchStudent(null);
 
-    setToastMessage(`✅ Đã xếp em ${student.fullName} vào Bàn ${targetRow + 1} (Cột ${targetCol + 1})!`);
-    setTimeout(() => setToastMessage(null), 3500);
-
-    try {
-      await seatingService.saveAllAssignments(layout.id, nextAssignments);
-    } catch (err) {
-      console.warn('Lỗi lưu xếp chỗ từ hàng ghế chờ:', err);
-    }
+    setToastMessage(`✅ Đã xếp em ${student.fullName} vào Bàn ${targetRow + 1} (Cột ${targetCol + 1}) [${viewMode.toUpperCase()}]!`);
   };
 
   // Gỡ một học sinh khỏi bàn học đưa về hàng ghế chờ
@@ -345,27 +494,41 @@ export const useSeatingManagement = (classId: string) => {
     if (!layout) return;
     const studentName = assignment.student?.fullName || 'Học sinh';
 
-    setUndoSnapshot([...assignments]);
-    setUndoActionDescription(`gỡ em ${studentName} về ghế chờ`);
+    if (viewMode === '3d') {
+      setUndoSnapshot([...assignments3D]);
+      setUndoActionDescription(`[3D] gỡ em ${studentName} về ghế chờ`);
 
-    const nextAssignments = assignments.filter((a) => a.id !== assignment.id);
-    setAssignments(nextAssignments);
-    localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(nextAssignments));
-    setToastMessage(`↩️ Đã chuyển em ${studentName} về danh sách chờ xếp chỗ!`);
-    setTimeout(() => setToastMessage(null), 3500);
+      const nextAssignments = assignments3D.filter((a) => a.id !== assignment.id);
+      setAssignments3D(nextAssignments);
+      localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(nextAssignments));
+      try {
+        await seatingService.saveAllAssignments3D(layout.id, nextAssignments);
+      } catch (err) {
+        console.warn('Lỗi lưu gỡ chỗ 3D lên Supabase Cloud:', err);
+      }
+    } else {
+      setUndoSnapshot([...assignments2D]);
+      setUndoActionDescription(`[2D] gỡ em ${studentName} về ghế chờ`);
 
-    try {
-      await seatingService.saveAllAssignments(layout.id, nextAssignments);
-    } catch (err) {
-      console.warn('Lỗi lưu gỡ chỗ ngồi:', err);
+      const nextAssignments = assignments2D.filter((a) => a.id !== assignment.id);
+      setAssignments2D(nextAssignments);
+      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(nextAssignments));
+      try {
+        await seatingService.saveAllAssignments(layout.id, nextAssignments);
+      } catch (err) {
+        console.warn('Lỗi lưu gỡ chỗ ngồi 2D:', err);
+      }
     }
+
+    setToastMessage(`↩️ Đã chuyển em ${studentName} về danh sách chờ xếp chỗ [${viewMode.toUpperCase()}]!`);
   };
 
   // Điền nhanh toàn bộ học sinh còn lại vào các ghế trống
   const handleAutoSeatRemaining = async () => {
     if (!layout || unassignedStudents.length === 0) return;
 
-    const occupiedKeys = new Set(assignments.map((a) => `${a.rowIndex}_${a.colIndex}`));
+    const currentAssigns = viewMode === '3d' ? assignments3D : assignments2D;
+    const occupiedKeys = new Set(currentAssigns.map((a) => `${a.rowIndex}_${a.colIndex}`));
     const emptySpots: Array<{ r: number; c: number }> = [];
 
     const maxR = layout.rows || 6;
@@ -380,12 +543,11 @@ export const useSeatingManagement = (classId: string) => {
 
     if (emptySpots.length === 0) {
       setToastMessage('⚠️ Lớp học đã kín chỗ, không còn ô bàn trống nào!');
-      setTimeout(() => setToastMessage(null), 3000);
       return;
     }
 
-    setUndoSnapshot([...assignments]);
-    setUndoActionDescription('điền nhanh vào ghế trống');
+    setUndoSnapshot([...currentAssigns]);
+    setUndoActionDescription(`[${viewMode.toUpperCase()}] điền nhanh vào ghế trống`);
 
     const toSeatCount = Math.min(unassignedStudents.length, emptySpots.length);
     const newAssignedList: SeatAssignmentWithStudent[] = [];
@@ -394,7 +556,7 @@ export const useSeatingManagement = (classId: string) => {
       const student = unassignedStudents[i];
       const spot = emptySpots[i];
       newAssignedList.push({
-        id: `asg-fill-${Date.now()}-${i}-${student.id}`,
+        id: `asg-${viewMode}-fill-${Date.now()}-${i}-${student.id}`,
         layoutId: layout.id,
         studentId: student.id,
         rowIndex: spot.r,
@@ -405,17 +567,26 @@ export const useSeatingManagement = (classId: string) => {
       });
     }
 
-    const nextAssignments = [...assignments, ...newAssignedList];
-    setAssignments(nextAssignments);
-    localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(nextAssignments));
-    setToastMessage(`⚡ Đã tự động xếp ${toSeatCount} học sinh vào các ô bàn trống!`);
-    setTimeout(() => setToastMessage(null), 4000);
-
-    try {
-      await seatingService.saveAllAssignments(layout.id, nextAssignments);
-    } catch (err) {
-      console.warn('Lỗi lưu điền nhanh chỗ ngồi:', err);
+    const nextAssignments = [...currentAssigns, ...newAssignedList];
+    if (viewMode === '3d') {
+      setAssignments3D(nextAssignments);
+      localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(nextAssignments));
+      try {
+        await seatingService.saveAllAssignments3D(layout.id, nextAssignments);
+      } catch (err) {
+        console.warn('Lỗi lưu điền nhanh chỗ ngồi 3D lên Supabase Cloud:', err);
+      }
+    } else {
+      setAssignments2D(nextAssignments);
+      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(nextAssignments));
+      try {
+        await seatingService.saveAllAssignments(layout.id, nextAssignments);
+      } catch (err) {
+        console.warn('Lỗi lưu điền nhanh chỗ ngồi 2D:', err);
+      }
     }
+
+    setToastMessage(`⚡ Đã tự động xếp ${toSeatCount} học sinh vào các ô bàn trống [${viewMode.toUpperCase()}]!`);
   };
 
   const handleDropOnBench = (e: React.DragEvent) => {
@@ -443,11 +614,9 @@ export const useSeatingManagement = (classId: string) => {
       setPresets((prev) => [newPreset, ...prev.filter((p) => p.id !== newPreset.id)]);
       const dimsBadge = newPreset.elementsConfig ? ' (kèm kích thước bàn & cửa)' : '';
       setToastMessage(`☁️ Đã lưu bản mẫu "${newPreset.name}"${dimsBadge} lên Supabase Cloud thành công!`);
-      setTimeout(() => setToastMessage(null), 3500);
     } catch (err) {
       console.error('Lỗi khi lưu bản mẫu sơ đồ:', err);
       setToastMessage('❌ Lỗi khi lưu bản mẫu sơ đồ. Vui lòng thử lại!');
-      setTimeout(() => setToastMessage(null), 3000);
     }
   };
 
@@ -455,9 +624,10 @@ export const useSeatingManagement = (classId: string) => {
     if (!layout) return;
     setIsLoading(true);
 
+    const currentAssigns = viewMode === '3d' ? assignments3D : assignments2D;
     // Lưu snapshot hoàn tác trước khi áp dụng bản mẫu
-    setUndoSnapshot([...assignments]);
-    setUndoActionDescription(`áp dụng bản mẫu "${preset.name}"`);
+    setUndoSnapshot([...currentAssigns]);
+    setUndoActionDescription(`[${viewMode.toUpperCase()}] áp dụng bản mẫu "${preset.name}"`);
 
     try {
       const newAssignments = seatingPresetService.convertPresetToAssignments(
@@ -466,17 +636,29 @@ export const useSeatingManagement = (classId: string) => {
         layout.id
       );
 
-      setAssignments(newAssignments);
-      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(newAssignments));
-      await seatingService.saveAllAssignments(layout.id, newAssignments);
+      if (viewMode === '3d') {
+        const assigns3D = newAssignments.map((a) => ({
+          ...a,
+          id: a.id.includes('_3d') ? a.id : `${a.id}_3d`,
+        }));
+        setAssignments3D(assigns3D);
+        localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(assigns3D));
+        try {
+          await seatingService.saveAllAssignments3D(layout.id, assigns3D);
+        } catch (err) {
+          console.warn('Lỗi lưu áp dụng bản mẫu 3D lên Supabase Cloud:', err);
+        }
+      } else {
+        setAssignments2D(newAssignments);
+        localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(newAssignments));
+        await seatingService.saveAllAssignments(layout.id, newAssignments);
+      }
 
       setActiveWeekMode('odd');
-      setToastMessage(`✅ Đã áp dụng bản mẫu "${preset.name}" (${newAssignments.length} chỗ)! Thầy có thể Hoàn tác nếu đổi ý.`);
-      setTimeout(() => setToastMessage(null), 6000);
+      setToastMessage(`✅ [Sơ đồ ${viewMode.toUpperCase()}] Đã áp dụng bản mẫu "${preset.name}" (${newAssignments.length} chỗ)! Thầy có thể Hoàn tác nếu đổi ý.`);
     } catch (err) {
       console.error('Lỗi khi áp dụng bản mẫu:', err);
       setToastMessage('❌ Không thể áp dụng bản mẫu. Vui lòng thử lại!');
-      setTimeout(() => setToastMessage(null), 4000);
     } finally {
       setIsLoading(false);
     }
@@ -487,11 +669,9 @@ export const useSeatingManagement = (classId: string) => {
       await seatingPresetService.deletePreset(classId, presetId);
       setPresets((prev) => prev.filter((p) => p.id !== presetId));
       setToastMessage('🗑️ Đã xóa bản mẫu sơ đồ khỏi Cloud.');
-      setTimeout(() => setToastMessage(null), 3000);
     } catch (err) {
       console.error('Lỗi khi xóa bản mẫu sơ đồ:', err);
       setToastMessage('❌ Lỗi khi xóa bản mẫu sơ đồ!');
-      setTimeout(() => setToastMessage(null), 3000);
     }
   };
 
@@ -501,12 +681,10 @@ export const useSeatingManagement = (classId: string) => {
       if (updated) {
         setPresets((prev) => prev.map((p) => (p.id === presetId ? updated : p)));
         setToastMessage(`✏️ Đã cập nhật bản mẫu "${updated.name}"!`);
-        setTimeout(() => setToastMessage(null), 3000);
       }
     } catch (err) {
       console.error('Lỗi khi cập nhật bản mẫu:', err);
       setToastMessage('❌ Không thể cập nhật bản mẫu. Vui lòng thử lại!');
-      setTimeout(() => setToastMessage(null), 3000);
     }
   };
 
@@ -514,7 +692,6 @@ export const useSeatingManagement = (classId: string) => {
   const handleSeatClick = (r: number, c: number, assignment?: SeatAssignmentWithStudent) => {
     if (isRotationEnabled && activeWeekMode === 'even') {
       setToastMessage('💡 Thầy đang xem trước Tuần Chẵn. Bấm "Lưu Sơ Đồ Này Lên Supabase" nếu muốn chỉnh sửa từng vị trí!');
-      setTimeout(() => setToastMessage(null), 3500);
       return;
     }
 
@@ -552,7 +729,6 @@ export const useSeatingManagement = (classId: string) => {
     if (isRotationEnabled && activeWeekMode === 'even') {
       e.preventDefault();
       setToastMessage('💡 Thầy đang xem trước Tuần Chẵn. Bấm "Lưu Sơ Đồ Này Lên Supabase" nếu muốn kéo thả đổi chỗ!');
-      setTimeout(() => setToastMessage(null), 3500);
       return;
     }
 
@@ -608,7 +784,6 @@ export const useSeatingManagement = (classId: string) => {
     } else {
       setToastMessage('🔄 Đã mở tính năng: Lưu chế độ Đảo Dãy Tuần Chẵn/Lẻ lên Cloud!');
     }
-    setTimeout(() => setToastMessage(null), 3500);
 
     try {
       await seatingService.updateSeatingRotationConfig(classId, enabled);
@@ -626,7 +801,6 @@ export const useSeatingManagement = (classId: string) => {
         newWeek.mode === 'odd' ? 'Tuần Lẻ' : 'Tuần Chẵn'
       }).`
     );
-    setTimeout(() => setToastMessage(null), 4000);
 
     try {
       await seatingService.updateClassSeatingConfig(classId, {
@@ -643,37 +817,65 @@ export const useSeatingManagement = (classId: string) => {
 
     const confirmMsg =
       students.length === 0
-        ? 'Lớp hiện chưa có học sinh. Thầy có chắc chắn muốn làm mới toàn bộ lưới sơ đồ bàn học trống?'
-        : `Thầy có chắc chắn muốn sắp xếp lại chỗ ngồi ${students.length} học sinh theo 4 Tổ?`;
-    const confirm = window.confirm(confirmMsg);
-    if (!confirm) return;
+        ? `Lớp hiện chưa có học sinh. Thầy có chắc chắn muốn làm mới toàn bộ lưới sơ đồ bàn học trống [Sơ đồ ${viewMode.toUpperCase()}]?`
+        : `Thầy có chắc chắn muốn sắp xếp lại chỗ ngồi ${students.length} học sinh theo 4 Tổ cho [Sơ đồ ${viewMode.toUpperCase()}]?`;
+    const confirmed = await confirmDialog(confirmMsg);
+    if (!confirmed) return;
 
     setIsLoading(true);
     try {
-      if (students.length === 0) {
-        if (assignments.length > 0) {
-          setUndoSnapshot([...assignments]);
-          setUndoActionDescription('làm trống sơ đồ');
+      if (viewMode === '3d') {
+        if (assignments3D.length > 0) {
+          setUndoSnapshot([...assignments3D]);
+          setUndoActionDescription('[3D] sắp xếp lại 4 Tổ');
         }
-        await seatingService.clearClassAssignments(classId, layout.id);
-        setAssignments([]);
+        if (students.length === 0) {
+          setAssignments3D([]);
+          localStorage.removeItem(`seating_assignments_3d_${classId}`);
+          try {
+            await seatingService.saveAllAssignments3D(layout.id, []);
+          } catch (err) {
+            console.warn('Lỗi làm trống 3D trên Supabase Cloud:', err);
+          }
+          setActiveWeekMode('odd');
+          setToastMessage('✅ [Sơ đồ 3D] Đã làm mới lưới sơ đồ bàn học trống!');
+          return;
+        }
+
+        const defaultAssigns = await seatingService.seedDefaultAssignments(layout.id, students);
+        const assigns3D = defaultAssigns.map((a) => ({
+          ...a,
+          id: a.id.includes('_3d') ? a.id : `${a.id}_3d`,
+        }));
+        setAssignments3D(assigns3D);
+        localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(assigns3D));
+        try {
+          await seatingService.saveAllAssignments3D(layout.id, assigns3D);
+        } catch (err) {
+          console.warn('Lỗi lưu đặt lại sơ đồ 3D lên Supabase Cloud:', err);
+        }
         setActiveWeekMode('odd');
-        setToastMessage('✅ Đã làm mới lưới sơ đồ bàn học trống!');
-        setTimeout(() => setToastMessage(null), 3000);
-        return;
-      }
+        setToastMessage(`✅ [Sơ đồ 3D] Đã sắp xếp lại ${students.length} học sinh theo 4 Tổ! (Sơ đồ 2D được giữ nguyên)`);
+      } else {
+        if (assignments2D.length > 0) {
+          setUndoSnapshot([...assignments2D]);
+          setUndoActionDescription('[2D] sắp xếp lại 4 Tổ');
+        }
+        if (students.length === 0) {
+          await seatingService.clearClassAssignments(classId, layout.id);
+          setAssignments2D([]);
+          localStorage.removeItem(`seating_assignments_${classId}`);
+          setActiveWeekMode('odd');
+          setToastMessage('✅ [Sơ đồ 2D] Đã làm mới lưới sơ đồ bàn học trống!');
+          return;
+        }
 
-      // Lưu snapshot hoàn tác trước khi sắp xếp lại
-      if (assignments.length > 0) {
-        setUndoSnapshot([...assignments]);
-        setUndoActionDescription('sắp xếp lại 4 Tổ');
+        const newAssigns = await seatingService.seedDefaultAssignments(layout.id, students);
+        setAssignments2D(newAssigns);
+        localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(newAssigns));
+        setActiveWeekMode('odd');
+        setToastMessage(`✅ [Sơ đồ 2D] Đã sắp xếp lại ${students.length} học sinh theo 4 Tổ chuẩn! (Sơ đồ 3D được giữ nguyên)`);
       }
-
-      const newAssigns = await seatingService.seedDefaultAssignments(layout.id, students);
-      setAssignments(newAssigns);
-      setActiveWeekMode('odd');
-      setToastMessage(`✅ Đã sắp xếp lại ${students.length} học sinh theo 4 Tổ chuẩn! Thầy có thể bấm Hoàn tác nếu muốn.`);
-      setTimeout(() => setToastMessage(null), 6000);
     } catch (err) {
       console.error('Lỗi sắp xếp lại chỗ ngồi:', err);
     } finally {
@@ -681,35 +883,44 @@ export const useSeatingManagement = (classId: string) => {
     }
   };
 
-  // Làm trống toàn bộ sơ đồ chỗ ngồi (vacate all desks)
+  // Làm trống sơ đồ chỗ ngồi cho chế độ hiện tại (vacate all desks)
   const handleClearLayout = async () => {
     if (!layout) return;
-    if (assignments.length === 0) {
-      setToastMessage('ℹ️ Sơ đồ bàn học hiện đã ở trạng thái trống!');
-      setTimeout(() => setToastMessage(null), 3000);
+    const currentAssigns = viewMode === '3d' ? assignments3D : assignments2D;
+    if (currentAssigns.length === 0) {
+      setToastMessage(`ℹ️ Sơ đồ bàn học [${viewMode.toUpperCase()}] hiện đã ở trạng thái trống!`);
       return;
     }
 
-    const confirm = window.confirm(
-      'Thầy có chắc chắn muốn làm trống toàn bộ sơ đồ chỗ ngồi? Tất cả các bàn sẽ trở thành ghế trống (danh sách học sinh vẫn được bảo toàn nguyên vẹn).'
+    const confirmed = await confirmDialog(
+      `Thầy có chắc chắn muốn làm trống toàn bộ Sơ đồ ${viewMode.toUpperCase()}? Tất cả các bàn sẽ trở thành ghế trống (Sơ đồ ${viewMode === '3d' ? '2D' : '3D'} và danh sách học sinh vẫn được bảo toàn nguyên vẹn).`
     );
-    if (!confirm) return;
+    if (!confirmed) return;
 
     setIsLoading(true);
     try {
-      // Lưu snapshot hoàn tác trước khi làm trống
-      setUndoSnapshot([...assignments]);
-      setUndoActionDescription('làm trống sơ đồ');
+      setUndoSnapshot([...currentAssigns]);
+      setUndoActionDescription(`[${viewMode.toUpperCase()}] làm trống sơ đồ`);
 
-      await seatingService.clearClassAssignments(classId, layout.id);
-      setAssignments([]);
+      if (viewMode === '3d') {
+        setAssignments3D([]);
+        localStorage.removeItem(`seating_assignments_3d_${classId}`);
+        try {
+          await seatingService.saveAllAssignments3D(layout.id, []);
+        } catch (err) {
+          console.warn('Lỗi làm trống 3D trên Supabase Cloud:', err);
+        }
+      } else {
+        await seatingService.clearClassAssignments(classId, layout.id);
+        setAssignments2D([]);
+        localStorage.removeItem(`seating_assignments_${classId}`);
+      }
+
       setActiveWeekMode('odd');
-      setToastMessage('🧹 Đã làm trống sơ đồ lớp! Thầy có thể bấm "Hoàn tác" nếu đổi ý.');
-      setTimeout(() => setToastMessage(null), 6000);
+      setToastMessage(`🧹 Đã làm trống sơ đồ [${viewMode.toUpperCase()}]! Thầy có thể bấm "Hoàn tác" nếu đổi ý.`);
     } catch (err) {
       console.error('Lỗi khi làm trống sơ đồ:', err);
       setToastMessage('❌ Không thể làm trống sơ đồ. Vui lòng thử lại!');
-      setTimeout(() => setToastMessage(null), 4000);
     } finally {
       setIsLoading(false);
     }
@@ -724,18 +935,26 @@ export const useSeatingManagement = (classId: string) => {
     const desc = undoActionDescription || 'thao tác vừa thực hiện';
 
     try {
-      setAssignments(snapshotToRestore);
-      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(snapshotToRestore));
-      await seatingService.saveAllAssignments(layout.id, snapshotToRestore);
+      if (viewMode === '3d') {
+        setAssignments3D(snapshotToRestore);
+        localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(snapshotToRestore));
+        try {
+          await seatingService.saveAllAssignments3D(layout.id, snapshotToRestore);
+        } catch (err) {
+          console.warn('Lỗi lưu hoàn tác 3D lên Supabase Cloud:', err);
+        }
+      } else {
+        setAssignments2D(snapshotToRestore);
+        localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(snapshotToRestore));
+        await seatingService.saveAllAssignments(layout.id, snapshotToRestore);
+      }
 
       setUndoSnapshot(null);
       setUndoActionDescription(null);
       setToastMessage(`✅ Đã hoàn tác thành công (${desc})!`);
-      setTimeout(() => setToastMessage(null), 4000);
     } catch (err) {
       console.error('Lỗi khi hoàn tác sơ đồ:', err);
       setToastMessage('❌ Không thể hoàn tác sơ đồ. Vui lòng thử lại!');
-      setTimeout(() => setToastMessage(null), 4000);
     } finally {
       setIsLoading(false);
     }
@@ -743,22 +962,34 @@ export const useSeatingManagement = (classId: string) => {
 
   const handleSaveCurrentWeekAsBase = async () => {
     if (!layout) return;
-    const confirm = window.confirm(
-      'Thầy có chắc chắn muốn lưu sơ đồ dãy bàn Tuần Chẵn (Đã đảo Dãy 1↔2 và Dãy 3↔4) làm vị trí chính thức trên Supabase?'
-    );
-    if (!confirm) return;
+    const confirmed = await confirmDialog({
+      title: 'Lưu sơ đồ chính thức',
+      message: `Thầy có chắc chắn muốn lưu sơ đồ dãy bàn Tuần Chẵn làm vị trí chính thức cho [Sơ đồ ${viewMode.toUpperCase()}]?`,
+      confirmLabel: 'Lưu làm chính thức',
+      variant: 'default',
+    });
+    if (!confirmed) return;
 
     setIsSavingWeek(true);
     try {
-      await seatingService.saveAllAssignments(layout.id, displayedAssignments);
-      setAssignments(displayedAssignments);
+      if (viewMode === '3d') {
+        setAssignments3D(displayedAssignments);
+        localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(displayedAssignments));
+        try {
+          await seatingService.saveAllAssignments3D(layout.id, displayedAssignments);
+        } catch (err) {
+          console.warn('Lỗi lưu sơ đồ tuần mới 3D lên Supabase Cloud:', err);
+        }
+      } else {
+        await seatingService.saveAllAssignments(layout.id, displayedAssignments);
+        setAssignments2D(displayedAssignments);
+        localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(displayedAssignments));
+      }
       setActiveWeekMode('odd');
-      setToastMessage('✅ Đã lưu sơ đồ Tuần Chẵn làm vị trí chính thức trên Supabase!');
-      setTimeout(() => setToastMessage(null), 4000);
+      setToastMessage(`✅ Đã lưu sơ đồ Tuần Chẵn làm vị trí chính thức cho [Sơ đồ ${viewMode.toUpperCase()}]!`);
     } catch (err) {
       console.error('Lỗi lưu sơ đồ tuần mới:', err);
-      setToastMessage('❌ Không thể lưu sơ đồ lên Supabase. Vui lòng thử lại!');
-      setTimeout(() => setToastMessage(null), 4000);
+      setToastMessage('❌ Không thể lưu sơ đồ. Vui lòng thử lại!');
     } finally {
       setIsSavingWeek(false);
     }
@@ -777,33 +1008,78 @@ export const useSeatingManagement = (classId: string) => {
       );
       setLayout(updated);
 
-      // Lưu snapshot hoàn tác
-      setUndoSnapshot([...assignments]);
+      const currentAssigns = viewMode === '3d' ? assignments3D : assignments2D;
+      setUndoSnapshot([...currentAssigns]);
       setUndoActionDescription(
         `cấu hình phòng học ${newCols / 2} Dãy • ${newRows} Bàn`
       );
 
       // Lọc sạch những phân công nằm ngoài phạm vi mới (r >= newRows || c >= newCols)
-      // Những học sinh bị loại sẽ tự động chuyển về unassignedStudents (Khay Ghế Chờ)
-      const validAssigns = assignments.filter(
+      const validAssigns2D = assignments2D.filter(
         (a) => a.rowIndex < newRows && a.colIndex < newCols
       );
-      setAssignments(validAssigns);
-      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(validAssigns));
+      const validAssigns3D = assignments3D.filter(
+        (a) => a.rowIndex < newRows && a.colIndex < newCols
+      );
 
-      await seatingService.saveAllAssignments(updated.id, validAssigns);
+      setAssignments2D(validAssigns2D);
+      setAssignments3D(validAssigns3D);
+      localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(validAssigns2D));
+      localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(validAssigns3D));
+
+      await seatingService.saveAllAssignments(updated.id, validAssigns2D);
+      try {
+        await seatingService.saveAllAssignments3D(updated.id, validAssigns3D);
+      } catch (err) {
+        console.warn('Lỗi lưu kích thước phòng học 3D lên Supabase Cloud:', err);
+      }
 
       setToastMessage(
         `✅ Đã lưu cấu hình phòng học: ${newCols / 2} Dãy • ${newRows} Bàn (${newCols * newRows} chỗ ngồi)!`
       );
-      setTimeout(() => setToastMessage(null), 4000);
     } catch (err) {
       console.error('Lỗi khi cập nhật kích thước phòng học:', err);
       setToastMessage('❌ Không thể cập nhật phòng học. Vui lòng thử lại!');
-      setTimeout(() => setToastMessage(null), 3500);
     } finally {
       setIsLoading(false);
     }
+  };
+
+  // Tính năng sao chép đồng bộ chủ động (nếu Thầy muốn reset 3D khớp với 2D hoặc ngược lại)
+  const handleSync3DFrom2D = async () => {
+    if (!layout) return;
+    const copy = assignments2D.map((a) => ({
+      ...a,
+      id: a.id.includes('_3d') ? a.id : `${a.id}_3d`,
+    }));
+    setUndoSnapshot([...assignments3D]);
+    setUndoActionDescription('đồng bộ 3D từ 2D');
+    setAssignments3D(copy);
+    localStorage.setItem(`seating_assignments_3d_${classId}`, JSON.stringify(copy));
+    try {
+      await seatingService.saveAllAssignments3D(layout.id, copy);
+    } catch (err) {
+      console.warn('Lỗi lưu đồng bộ 3D từ 2D lên Supabase Cloud:', err);
+    }
+    setToastMessage('📋 Đã sao chép vị trí học sinh từ Sơ đồ 2D sang Sơ đồ 3D (Đã đồng bộ lên Cloud)!');
+  };
+
+  const handleSync2DFrom3D = async () => {
+    if (!layout) return;
+    const copy = assignments3D.map((a) => ({
+      ...a,
+      id: a.id.replace('_3d', ''),
+    }));
+    setUndoSnapshot([...assignments2D]);
+    setUndoActionDescription('đồng bộ 2D từ 3D');
+    setAssignments2D(copy);
+    localStorage.setItem(`seating_assignments_${classId}`, JSON.stringify(copy));
+    try {
+      await seatingService.saveAllAssignments(layout.id, copy);
+    } catch (err) {
+      console.warn('Lỗi lưu đồng bộ 2D từ 3D:', err);
+    }
+    setToastMessage('📋 Đã sao chép vị trí học sinh từ Sơ đồ 3D sang Sơ đồ 2D!');
   };
 
   // Dãy bàn học (Linh hoạt 3 dãy hoặc 4 dãy)
@@ -917,5 +1193,11 @@ export const useSeatingManagement = (classId: string) => {
     isLayoutConfigModalOpen,
     setIsLayoutConfigModalOpen,
     handleUpdateLayoutDimensions,
+    // Trạng thái độc lập 2D & 3D và Đồng bộ chủ động
+    assignments2D,
+    assignments3D,
+    assignmentGrid2D,
+    handleSync3DFrom2D,
+    handleSync2DFrom3D,
   };
 };

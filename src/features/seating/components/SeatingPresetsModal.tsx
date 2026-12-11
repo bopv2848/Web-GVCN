@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
+import { confirmDialog, showToast } from '../../../services/feedbackService';
 import type { SeatingPreset, SeatAssignmentWithStudent, ClassroomElementsConfig } from '../../../types/seating';
 
 interface SeatingPresetsModalProps {
@@ -74,26 +75,29 @@ export const SeatingPresetsModal: React.FC<SeatingPresetsModalProps> = ({
     }
   };
 
-  const handleConfirmApply = (preset: SeatingPreset) => {
-    const confirm = window.confirm(
-      `Thầy có chắc chắn muốn áp dụng bản mẫu "${preset.name}" (${preset.assignments.length} vị trí)? Hệ thống sẽ tự động lưu lại bản sao để Thầy có thể Hoàn tác bất kỳ lúc nào.`
-    );
-    if (confirm) {
+  const handleConfirmApply = async (preset: SeatingPreset) => {
+    const confirmed = await confirmDialog({
+      title: 'Áp dụng bản mẫu sơ đồ',
+      message: `Thầy có chắc chắn muốn áp dụng bản mẫu "${preset.name}" (${preset.assignments.length} vị trí)? Hệ thống sẽ tự động lưu lại bản sao để Thầy có thể Hoàn tác bất kỳ lúc nào.`,
+      confirmLabel: 'Áp dụng ngay',
+      variant: 'default',
+    });
+    if (confirmed) {
       onApplyPreset(preset);
       onClose();
     }
   };
 
   const handleConfirmDelete = async (preset: SeatingPreset) => {
-    const confirm = window.confirm(
+    const confirmed = await confirmDialog(
       `Thầy có chắc chắn muốn xóa bản mẫu "${preset.name}" khỏi Cloud Supabase và thiết bị này?`
     );
-    if (confirm) {
+    if (confirmed) {
       setDeletingId(preset.id);
       try {
         await onDeletePreset(preset.id);
       } catch {
-        alert('Không thể xóa bản mẫu. Vui lòng thử lại!');
+        showToast('Không thể xóa bản mẫu. Vui lòng thử lại!', 'error');
       } finally {
         setDeletingId(null);
       }
@@ -114,7 +118,7 @@ export const SeatingPresetsModal: React.FC<SeatingPresetsModalProps> = ({
 
   const handleSaveEdit = async (presetId: string) => {
     if (!editName.trim()) {
-      alert('Tên bản mẫu không được để trống!');
+      showToast('Tên bản mẫu không được để trống!', 'warning');
       return;
     }
     setIsUpdating(true);
@@ -122,7 +126,7 @@ export const SeatingPresetsModal: React.FC<SeatingPresetsModalProps> = ({
       await onUpdatePreset(presetId, editName.trim(), editDescription.trim());
       setEditingPresetId(null);
     } catch {
-      alert('Không thể cập nhật bản mẫu. Vui lòng thử lại!');
+      showToast('Không thể cập nhật bản mẫu. Vui lòng thử lại!', 'error');
     } finally {
       setIsUpdating(false);
     }

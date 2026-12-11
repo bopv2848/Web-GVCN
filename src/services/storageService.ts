@@ -1,28 +1,54 @@
 import { supabase } from './supabaseClient';
+import { compressAvatarToWebP } from '../utils/imageCompression';
+import type { CropBoundingBox } from '../utils/faceDetectionCrop';
 
-const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_AVATAR_SIZE = 10 * 1024 * 1024; // 10MB (hỗ trợ ảnh gốc chụp điện thoại sắc nét, tự nén WebP)
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const storageService = {
   /**
-   * Tải ảnh đại diện học sinh lên Supabase Storage (Private bucket class-media)
+   * Tự động nhận diện khuôn mặt, cắt vuông căn giữa và nén WebP 128x128px trước khi tải lên Supabase Storage
    */
-  async uploadStudentAvatar(file: File, classId: string, studentId: string): Promise<string> {
+  async uploadStudentAvatar(
+    file: File,
+    classId: string,
+    studentId: string,
+    cropBox?: CropBoundingBox
+  ): Promise<string> {
     if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       throw new Error('Định dạng ảnh không được hỗ trợ. Vui lòng chọn ảnh JPG, PNG hoặc WebP.');
     }
 
     if (file.size > MAX_AVATAR_SIZE) {
-      throw new Error('Dung lượng ảnh vượt quá giới hạn 5MB.');
+      throw new Error('Dung lượng ảnh vượt quá giới hạn 10MB.');
     }
 
-    const fileExt = file.name.split('.').pop() || 'jpg';
+    // Tự động nhận diện khuôn mặt và nén chuẩn WebP 128x128px trực tiếp tại trình duyệt
+    let fileToUpload: File = file;
+    let isWebp = file.type === 'image/webp';
+    try {
+      const compressed = await compressAvatarToWebP(file, {
+        maxWidth: 128,
+        maxHeight: 128,
+        quality: 0.85,
+        squareCrop: true,
+        faceDetection: true,
+        customCropBox: cropBox,
+      });
+      fileToUpload = compressed.file;
+      isWebp = true;
+    } catch (compressErr) {
+      console.warn('[Storage] Không thể nén ảnh tự động, sử dụng ảnh gốc:', compressErr);
+    }
+
+    const fileExt = isWebp ? 'webp' : file.name.split('.').pop() || 'jpg';
     const filePath = `classes/${classId}/avatars/${studentId}-${Date.now()}.${fileExt}`;
 
     const { error: uploadError } = await supabase.storage
       .from('class-media')
-      .upload(filePath, file, {
-        cacheControl: '3600',
+      .upload(filePath, fileToUpload, {
+        cacheControl: '31536000',
+        contentType: isWebp ? 'image/webp' : file.type,
         upsert: true,
       });
 

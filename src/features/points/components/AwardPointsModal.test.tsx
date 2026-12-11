@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { AwardPointsModal } from './AwardPointsModal';
 import { pointsService } from '../services/pointsService';
+import * as feedbackService from '../../../services/feedbackService';
 import type { PointCategory } from '../../../types/points';
 import type { Student, Group } from '../../../types/student';
 
@@ -282,7 +283,7 @@ describe('AwardPointsModal Component', () => {
   });
 
   it('cho phép xóa tiêu chí khỏi danh mục khi có xác nhận của giáo viên', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirmSpy = vi.spyOn(feedbackService, 'confirmDialog').mockResolvedValue(true);
     (pointsService.deleteCategory as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(true);
 
     render(
@@ -305,8 +306,10 @@ describe('AwardPointsModal Component', () => {
       fireEvent.click(deleteBtn);
     });
 
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(pointsService.deleteCategory).toHaveBeenCalledWith('cat-add-2');
     expect(screen.queryByText('Đi học đầy đủ cả tuần')).not.toBeInTheDocument();
+    confirmSpy.mockRestore();
   });
 
   it('cho phép chọn Nhiều học sinh (Batch Multi-Select) và ghi nhận điểm hàng loạt qua pointsService', async () => {
@@ -365,19 +368,14 @@ describe('AwardPointsModal Component', () => {
       />
     );
 
-    // Bấm nút "👥 Nhiều học sinh"
-    const multiBtn = screen.getByRole('button', { name: /👥 Nhiều học sinh/i });
-    fireEvent.click(multiBtn);
-
-    // Kiểm tra giao diện tìm kiếm và danh sách học sinh xuất hiện
+    // Kiểm tra giao diện tìm kiếm và danh sách học sinh xuất hiện trực tiếp
     expect(screen.getByPlaceholderText(/Tìm nhanh học sinh theo tên/i)).toBeInTheDocument();
-    expect(screen.getByText('Đỗ Bảo An')).toBeInTheDocument();
+    expect(screen.getAllByText('Đỗ Bảo An').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Nguyễn Cát Tiên')).toBeInTheDocument();
     expect(screen.getByText('Trần Minh Quân')).toBeInTheDocument();
 
-    // Tick chọn 2 học sinh: Đỗ Bảo An & Nguyễn Cát Tiên
+    // Đỗ Bảo An đã được chọn mặc định, ta tick thêm Nguyễn Cát Tiên
     const checkboxes = screen.getAllByRole('checkbox');
-    fireEvent.click(checkboxes[0]); // Đỗ Bảo An
     fireEvent.click(checkboxes[1]); // Nguyễn Cát Tiên
 
     // Thẻ chip hiển thị và số lượng đã chọn
@@ -409,7 +407,7 @@ describe('AwardPointsModal Component', () => {
     );
   });
 
-  it('báo lỗi yêu cầu chọn ít nhất 1 học sinh khi ở chế độ Nhiều học sinh mà chưa chọn em nào', async () => {
+  it('báo lỗi yêu cầu chọn ít nhất 1 học sinh khi chưa chọn em nào', async () => {
     render(
       <AwardPointsModal
         isOpen={true}
@@ -422,9 +420,9 @@ describe('AwardPointsModal Component', () => {
       />
     );
 
-    // Chuyển sang Nhiều học sinh
-    const multiBtn = screen.getByRole('button', { name: /👥 Nhiều học sinh/i });
-    fireEvent.click(multiBtn);
+    // Bỏ chọn tất cả học sinh
+    const clearBtn = screen.getByText(/✕ Bỏ chọn tất cả/i);
+    fireEvent.click(clearBtn);
 
     // Chọn tiêu chí
     const criteriaCard = screen.getByText('Phát biểu xây dựng bài tích cực');
@@ -509,4 +507,94 @@ describe('AwardPointsModal Component', () => {
       })
     );
   });
+
+  it('hiển thị khung chọn thời gian chấm điểm với Tuần học và các nút Thứ 2 đến Thứ 6', () => {
+    render(
+      <AwardPointsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        classId="class-1"
+        onSuccess={vi.fn()}
+        students={mockStudents}
+        groups={mockGroups}
+        categories={mockCategories}
+      />
+    );
+
+    expect(screen.getByText(/Thời Gian Chấm Điểm \(Tuần & Thứ\)/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thứ 2/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thứ 3/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thứ 4/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thứ 5/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Thứ 6/i })).toBeInTheDocument();
+  });
+
+  it('cho phép bấm chọn đổi Thứ để chấm bù và truyền occurredAt vào createTransaction', async () => {
+    (pointsService.createTransaction as unknown as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 'tx-1', points: 3 },
+    ]);
+
+    render(
+      <AwardPointsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        classId="class-1"
+        onSuccess={vi.fn()}
+        students={mockStudents}
+        groups={mockGroups}
+        categories={mockCategories}
+      />
+    );
+
+    // Bấm chọn tiêu chí
+    const catItem = screen.getByText(/Phát biểu xây dựng bài tích cực/i);
+    fireEvent.click(catItem);
+
+    // Bấm đổi sang Thứ 2 để chấm bù
+    const thu2Btn = screen.getByRole('button', { name: /Thứ 2/i });
+    fireEvent.click(thu2Btn);
+
+    // Bấm nút GHI NHẬN VÀO SỔ CÁI
+    const submitBtn = screen.getByRole('button', { name: /GHI NHẬN VÀO SỔ CÁI/i });
+    await act(async () => {
+      fireEvent.click(submitBtn);
+    });
+
+    expect(pointsService.createTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        classId: 'class-1',
+        points: 3,
+        occurredAt: expect.any(String),
+      })
+    );
+  });
+
+  it('hỗ trợ chuyển đổi giữa chế độ 1 cột và 2 cột chia đôi màn hình', () => {
+    render(
+      <AwardPointsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        classId="class-1"
+        onSuccess={vi.fn()}
+        students={mockStudents}
+        groups={mockGroups}
+        categories={mockCategories}
+      />
+    );
+
+    const toggle1Col = screen.getByTestId('toggle-view-1col');
+    const toggle2Col = screen.getByTestId('toggle-view-2col');
+
+    expect(toggle1Col).toBeInTheDocument();
+    expect(toggle2Col).toBeInTheDocument();
+
+    // Bấm chuyển sang 1 cột
+    fireEvent.click(toggle1Col);
+    expect(screen.getByText(/Hiển thị cuộn dọc 1 cột truyền thống/i)).toBeInTheDocument();
+
+    // Bấm chuyển lại sang 2 cột chia đôi
+    fireEvent.click(toggle2Col);
+    expect(screen.getByText(/Nửa trái: Chọn học sinh theo Tổ • Nửa phải: Lưới 39 tiêu chí 5 nhóm/i)).toBeInTheDocument();
+  });
 });
+

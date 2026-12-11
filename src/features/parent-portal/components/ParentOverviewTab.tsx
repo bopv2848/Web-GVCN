@@ -2,6 +2,7 @@ import React from 'react';
 import type { ParentStudentPortalData } from '../types';
 import { ParentWeeklyBadgesCard } from './ParentWeeklyBadgesCard';
 import { ParentTopStarsLeaderboard } from './ParentTopStarsLeaderboard';
+import { ParentGoalCard } from './ParentGoalCard';
 
 interface ParentOverviewTabProps {
   data: ParentStudentPortalData;
@@ -9,39 +10,21 @@ interface ParentOverviewTabProps {
 }
 
 export const ParentOverviewTab: React.FC<ParentOverviewTabProps> = ({ data, onSelectTab }) => {
-  const { student, pointTransactions, attendanceHistory } = data;
+  const { student, pointTransactions, attendanceHistory, totalPoints, totalStars, attendanceRate } = data;
 
   const recentTransactions = pointTransactions.slice(0, 3);
   const recentAttendance = attendanceHistory.slice(0, 3);
 
   return (
     <div className="space-y-4">
-      {/* Khát vọng & Năng khiếu của con */}
-      {(student.goals || student.talents) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {student.goals && (
-            <div className="p-4 rounded-3xl bg-amber-50/70 border border-amber-200/70 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-black text-amber-900 uppercase tracking-wider">
-                <span>🎯</span> Mục tiêu phấn đấu của con
-              </div>
-              <p className="text-xs text-slate-700 leading-relaxed italic">
-                "{student.goals}"
-              </p>
-            </div>
-          )}
-
-          {student.talents && (
-            <div className="p-4 rounded-3xl bg-sky-50/70 border border-sky-200/70 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-black text-sky-900 uppercase tracking-wider">
-                <span>🎨</span> Năng khiếu & Sở thích
-              </div>
-              <p className="text-xs text-slate-700 leading-relaxed italic">
-                "{student.talents}"
-              </p>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Khát vọng, Năng khiếu & Hệ sinh thái Đa Huy hiệu Vinh Danh Cuối Năm */}
+      <ParentGoalCard
+        student={student}
+        totalPoints={totalPoints}
+        totalStars={totalStars}
+        attendanceRate={attendanceRate}
+        pointTransactions={pointTransactions}
+      />
 
       {/* 3 Huy hiệu Vinh danh Tuần: Ngôi sao chăm chỉ, Dũng sĩ nề nếp, Chuyên gia phát biểu */}
       <ParentWeeklyBadgesCard

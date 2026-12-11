@@ -5,6 +5,7 @@ import { useAuth } from '../../../hooks/useAuth';
 import { Modal } from '../../../components/common/Modal';
 import { Button } from '../../../components/common/Button';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
+import { confirmDialog } from '../../../services/feedbackService';
 
 interface CompanionDetailModalProps {
   isOpen: boolean;
@@ -89,7 +90,8 @@ export const CompanionDetailModal: React.FC<CompanionDetailModalProps> = ({
   };
 
   const handleDeleteUpdate = async (updateId: string) => {
-    if (!window.confirm('Thầy có chắc chắn muốn xóa bản ghi nhật ký này?')) return;
+    const confirmed = await confirmDialog('Thầy có chắc chắn muốn xóa bản ghi nhật ký này?');
+    if (!confirmed) return;
     try {
       await companionService.deleteCaseUpdate(updateId);
       await loadUpdates();

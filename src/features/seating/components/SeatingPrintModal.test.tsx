@@ -7,6 +7,8 @@ describe('SeatingPrintModal Component', () => {
     schoolName: 'TRƯỜNG THCS TÂN HẢI',
     className: 'LỚP 6A6',
     teacherName: 'Thầy Phan Văn Bộ',
+    phoneNumber: '0866.732.848',
+    phoneFormat: 'dots' as const,
     academicYear: '2026 - 2027',
     title: 'SƠ ĐỒ CHỖ NGỒI HỌC SINH',
     appliedDate: '18/09/2026',
@@ -30,10 +32,12 @@ describe('SeatingPrintModal Component', () => {
     expect(screen.getByText('Tùy Chỉnh Tiêu Đề Văn Bản Hành Chính & In Sơ Đồ A4')).toBeInTheDocument();
     expect(screen.getByDisplayValue('TRƯỜNG THCS TÂN HẢI')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Thầy Phan Văn Bộ')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('0866.732.848')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('2026 - 2027')).toBeInTheDocument();
     expect(screen.getByDisplayValue('18/09/2026')).toBeInTheDocument();
     expect(screen.getAllByText(/In Màu Rực Rỡ/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('In Đen Trắng Nét Đậm')).toBeInTheDocument();
-    expect(screen.getByText(/XUẤT FILE PDF A4/i)).toBeInTheDocument();
+    expect(screen.getByText(/(Tải tệp PDF|XUẤT FILE PDF)/i)).toBeInTheDocument();
     expect(screen.getByText(/IN NGAY/i)).toBeInTheDocument();
   });
 
@@ -80,6 +84,69 @@ describe('SeatingPrintModal Component', () => {
 
     expect(onUpdate).toHaveBeenCalledWith({
       schoolName: 'TRƯỜNG THCS TÂN HẢI - NĂM HỌC 2025-2026',
+    });
+
+    const phoneInput = screen.getByDisplayValue('0866.732.848');
+    fireEvent.change(phoneInput, {
+      target: { value: '0988888888' },
+    });
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      phoneNumber: '0988888888',
+    });
+  });
+
+  it('cho phép chuyển đổi định dạng SĐT sang khoảng cách hoặc viết liền', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={mockConfig}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    const spacesBtn = screen.getByText(/0866 732 848/i);
+    fireEvent.click(spacesBtn);
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      phoneFormat: 'spaces',
+      phoneNumber: '0866 732 848',
+    });
+
+    const rawBtn = screen.getByText(/0866732848/i);
+    fireEvent.click(rawBtn);
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      phoneFormat: 'raw',
+      phoneNumber: '0866732848',
+    });
+  });
+
+  it('cho phép bấm nút Lấy từ Hồ sơ để tự động điền SĐT cá nhân', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, phoneNumber: '0123456789' }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+        userPhone="0987654321"
+      />
+    );
+
+    const profileSyncBtn = screen.getByText(/Lấy từ Hồ sơ/i);
+    fireEvent.click(profileSyncBtn);
+
+    expect(onUpdate).toHaveBeenCalledWith({
+      phoneNumber: '0987.654.321',
     });
   });
 
@@ -272,6 +339,33 @@ describe('SeatingPrintModal Component', () => {
     expect(screen.queryByText('LT')).not.toBeInTheDocument();
   });
 
+  it('cho phép tùy chọn vị trí huy hiệu chức vụ: dưới tên học sinh hoặc góc trên bên phải', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, showRoleBadges: true, roleBadgePosition: 'below_name' }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    // Chọn Góc trên bên phải
+    const topRightBtn = screen.getByRole('button', { name: /Góc trên bên phải/i });
+    expect(topRightBtn).toBeInTheDocument();
+    fireEvent.click(topRightBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ roleBadgePosition: 'top_right' });
+
+    // Chọn Dưới tên học sinh (Chính giữa)
+    const belowNameBtn = screen.getByRole('button', { name: /Dưới tên học sinh \(Chính giữa\)/i });
+    expect(belowNameBtn).toBeInTheDocument();
+    fireEvent.click(belowNameBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ roleBadgePosition: 'below_name' });
+  });
+
   it('đồng bộ chính xác vị trí Bàn Giáo Viên (Trái, Giữa, Phải) và Cửa Ra Vào trên bản xem trước in', () => {
     const { rerender } = render(
       <SeatingPrintModal
@@ -448,4 +542,95 @@ describe('SeatingPrintModal Component', () => {
     fireEvent.click(checkbox);
     expect(onUpdate).toHaveBeenCalledWith({ reverseDeskNumbering: false });
   });
+
+  it('cho phép tùy biến định dạng tiêu đề Dãy / Tổ: DÃY TỔ, CHỈ DÃY và CHỈ TỔ', () => {
+    const onUpdate = vi.fn();
+    render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, aisleHeaderFormat: 'day_to' }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    // Bấm chọn CHỈ DÃY
+    const dayOnlyBtn = screen.getByRole('button', { name: /CHỈ DÃY/i });
+    expect(dayOnlyBtn).toBeInTheDocument();
+    fireEvent.click(dayOnlyBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ aisleHeaderFormat: 'day_only' });
+
+    // Bấm chọn CHỈ TỔ
+    const toOnlyBtn = screen.getByRole('button', { name: /CHỈ TỔ/i });
+    expect(toOnlyBtn).toBeInTheDocument();
+    fireEvent.click(toOnlyBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ aisleHeaderFormat: 'to_only' });
+
+    // Bấm chọn DÃY TỔ
+    const dayToBtn = screen.getByRole('button', { name: /DÃY TỔ/i });
+    expect(dayToBtn).toBeInTheDocument();
+    fireEvent.click(dayToBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ aisleHeaderFormat: 'day_to' });
+  });
+
+  it('cho phép tùy chọn thứ tự đánh số Dãy: Theo Cửa, Trái->Phải, Phải->Trái và Tùy chọn từng cột', () => {
+    const onUpdate = vi.fn();
+    const { rerender } = render(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{ ...mockConfig, aisleNumberingMode: 'auto_door' }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    // 1. Chuyển sang Trái ➔ Phải
+    const l2rBtn = screen.getByRole('button', { name: /Trái ➔ Phải/i });
+    fireEvent.click(l2rBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ aisleNumberingMode: 'left_to_right' });
+
+    // 2. Chuyển sang Phải ➔ Trái
+    const r2lBtn = screen.getByRole('button', { name: /Phải ➔ Trái/i });
+    fireEvent.click(r2lBtn);
+    expect(onUpdate).toHaveBeenCalledWith({ aisleNumberingMode: 'right_to_left' });
+
+    // 3. Chuyển sang Tùy chọn
+    const customBtn = screen.getByRole('button', { name: /Tùy chọn/i });
+    fireEvent.click(customBtn);
+    expect(onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ aisleNumberingMode: 'custom' })
+    );
+
+    // 4. Khi ở chế độ Tùy chọn, hiển thị 4 dropdown select cho 4 cột
+    rerender(
+      <SeatingPrintModal
+        isOpen={true}
+        onClose={vi.fn()}
+        headerConfig={{
+          ...mockConfig,
+          aisleNumberingMode: 'custom',
+          customAisleNumbers: { 0: 1, 1: 2, 2: 3, 3: 4 },
+        }}
+        onUpdateHeaderConfig={onUpdate}
+        onResetHeaderConfig={vi.fn()}
+        onExportPdf={vi.fn()}
+        isExportingPdf={false}
+      />
+    );
+
+    const col1Select = screen.getByLabelText('Chọn số dãy cho Cột 1');
+    expect(col1Select).toBeInTheDocument();
+
+    fireEvent.change(col1Select, { target: { value: '4' } });
+    expect(onUpdate).toHaveBeenCalledWith({
+      customAisleNumbers: { 0: 4, 1: 2, 2: 3, 3: 4 },
+    });
+  });
 });
+
