@@ -9,7 +9,11 @@ const Classroom3DScene = React.lazy(() =>
 );
 import { getDeskSupplies } from '../utils/seatingSuppliesUtils';
 import { resolveAisleTitle } from '../utils/seatingAisleUtils';
-import { SeatingPrintLayout, type AisleInfo, type SeatingPrintCustomHeader } from './SeatingPrintLayout';
+import type { AisleInfo, SeatingPrintCustomHeader } from './SeatingPrintLayout';
+
+const SeatingPrintLayout = React.lazy(() =>
+  import('./SeatingPrintLayout').then((m) => ({ default: m.SeatingPrintLayout }))
+);
 import type {
   SeatAssignmentWithStudent,
   SeatingMedicalAnalysis,
@@ -111,21 +115,23 @@ export const SeatingGrid: React.FC<SeatingGridProps> = ({
   return (
     <>
       {/* Bản in A4 chuẩn sắc nét — Tự động hiển thị khi bấm In (Ctrl+P / Nút In trên thanh công cụ) */}
-      <SeatingPrintLayout
-        schoolName={schoolName}
-        className={className}
-        logoUrl={logoUrl}
-        isRotationEnabled={isRotationEnabled}
-        activeWeekMode={activeWeekMode}
-        schoolWeekInfo={schoolWeekInfo}
-        totalRows={totalRows}
-        aisles={aisles}
-        assignmentGrid={assignmentGrid2D || assignmentGrid}
-        elementsConfig={elementsConfig}
-        customHeader={customHeader}
-        totalStudentsCount={totalStudentsCount}
-        femaleStudentsCount={femaleStudentsCount}
-      />
+      <React.Suspense fallback={null}>
+        <SeatingPrintLayout
+          schoolName={schoolName}
+          className={className}
+          logoUrl={logoUrl}
+          isRotationEnabled={isRotationEnabled}
+          activeWeekMode={activeWeekMode}
+          schoolWeekInfo={schoolWeekInfo}
+          totalRows={totalRows}
+          aisles={aisles}
+          assignmentGrid={assignmentGrid2D || assignmentGrid}
+          elementsConfig={elementsConfig}
+          customHeader={customHeader}
+          totalStudentsCount={totalStudentsCount}
+          femaleStudentsCount={femaleStudentsCount}
+        />
+      </React.Suspense>
 
       {/* Giao diện tương tác trên màn hình (Ẩn hoàn toàn khi in để tránh vỡ bố cục) */}
       <div className="print:hidden">

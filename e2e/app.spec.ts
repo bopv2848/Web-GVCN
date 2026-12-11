@@ -33,7 +33,10 @@ test.describe('Web-GVCN App Smoke Tests', () => {
     await expect(page.locator('text=Chạm vào bạn học sinh khác')).toBeVisible({ timeout: 10000 });
 
     // 3. Chạm vào bạn học sinh khác hoặc ô ghế trống để hoán đổi / xếp chỗ
-    const targetSlot = page.locator('[data-testid="student-desk-card"]').nth(1).or(page.locator('[data-testid="empty-seat-slot"]').first());
+    const targetSlot =
+      (await studentDesks.count()) > 1
+        ? studentDesks.nth(1)
+        : page.locator('[data-testid="empty-seat-slot"]').first();
     await targetSlot.click({ force: true });
 
     // 4. Kiểm tra toast thông báo đổi chỗ / chuyển chỗ thành công xuất hiện

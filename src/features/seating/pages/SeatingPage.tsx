@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useAuth } from '../../../hooks/useAuth';
 import { useSeatingManagement } from '../hooks/useSeatingManagement';
 import { useSeatingRandomPicker, type SeatingPickMode } from '../hooks/useSeatingRandomPicker';
@@ -9,11 +9,12 @@ import { SeatingToolbar } from '../components/SeatingToolbar';
 import { SeatingLegend } from '../components/SeatingLegend';
 import { SeatingGrid } from '../components/SeatingGrid';
 import { FloatingSwapActionBar } from '../components/FloatingSwapActionBar';
-import { WaitingBenchDrawer } from '../components/WaitingBenchDrawer';
-import { PresentationHud } from '../components/PresentationHud';
-import { PresentationSidePanel } from '../components/PresentationSidePanel';
 import { SeatingModalsHost } from '../components/SeatingModalsHost';
 import { showToast } from '../../../services/feedbackService';
+
+const WaitingBenchDrawer = lazy(() => import('../components/WaitingBenchDrawer').then((m) => ({ default: m.WaitingBenchDrawer })));
+const PresentationHud = lazy(() => import('../components/PresentationHud').then((m) => ({ default: m.PresentationHud })));
+const PresentationSidePanel = lazy(() => import('../components/PresentationSidePanel').then((m) => ({ default: m.PresentationSidePanel })));
 
 interface VendorFullscreenElement extends HTMLElement {
   webkitRequestFullscreen?: () => Promise<void> | void;
@@ -401,54 +402,56 @@ export const SeatingPage: React.FC = () => {
       }`}
     >
       {isFullscreen && (
-        <PresentationHud
-          cleanClassName={(currentClass?.name || '6A6').replace(/^lớp\s+/i, '').trim()}
-          viewMode={viewMode}
-          onToggleViewMode={handleToggleViewMode}
-          zoomLevel={zoomLevel}
-          onZoomChange={handleZoomChange}
-          onFitScreen={handleFitScreen}
-          onResetZoom={() => handleZoomChange(100)}
-          onExitFullscreen={handleToggleFullscreen}
-          isSpinning={picker.isSpinning}
-          onStartSpin={picker.handleStartRandomPick}
-          isTimerOpen={isTimerWidgetOpen}
-          onToggleTimer={() => setIsTimerWidgetOpen((prev) => !prev)}
-          isSplitMode={isSplitMode}
-          onToggleSplitMode={handleToggleSplitMode}
-          filterGroup={picker.filterGroup}
-          onFilterGroupChange={picker.setFilterGroup}
-          filterGender={picker.filterGender}
-          onFilterGenderChange={picker.setFilterGender}
-          excludeCalled={picker.excludeCalled}
-          onToggleExcludeCalled={() => picker.setExcludeCalled((prev) => !prev)}
-          autoResetOnModeChange={picker.autoResetOnModeChange}
-          onToggleAutoResetOnModeChange={picker.handleToggleAutoResetOnModeChange}
-          eligibleCount={
-            picker.pickMode === 'battle'
-              ? picker.eligibleBattles.length
-              : picker.pickMode === 'group4'
-              ? picker.eligibleGroups.length
-              : picker.pickMode === 'pair'
-              ? picker.eligiblePairs.length
-              : picker.eligibleSeats.length
-          }
-          eligibleSingleCount={picker.eligibleSeats.length}
-          eligiblePairCount={picker.eligiblePairs.length}
-          eligibleGroup4Count={picker.eligibleGroups.length}
-          eligibleBattleCount={picker.eligibleBattles.length}
-          pickMode={picker.pickMode}
-          onPickModeChange={picker.handlePickModeChange}
-          groupsList={picker.groupsList}
-          isRemoteConnected={remoteDeck.isRemoteConnected}
-          onOpenRemotePairing={() => remoteDeck.setIsRemoteModalOpen(true)}
-          calledCount={picker.calledStudentIds.size}
-          onClearSpinHistory={picker.handleClearSpinHistory}
-          onOpenCalledDrawer={() => picker.setIsCalledDrawerOpen(true)}
-          onResetView={handleResetView}
-          isLargeText={isLargeTextMode}
-          onToggleLargeText={handleToggleLargeText}
-        />
+        <Suspense fallback={null}>
+          <PresentationHud
+            cleanClassName={(currentClass?.name || '6A6').replace(/^lớp\s+/i, '').trim()}
+            viewMode={viewMode}
+            onToggleViewMode={handleToggleViewMode}
+            zoomLevel={zoomLevel}
+            onZoomChange={handleZoomChange}
+            onFitScreen={handleFitScreen}
+            onResetZoom={() => handleZoomChange(100)}
+            onExitFullscreen={handleToggleFullscreen}
+            isSpinning={picker.isSpinning}
+            onStartSpin={picker.handleStartRandomPick}
+            isTimerOpen={isTimerWidgetOpen}
+            onToggleTimer={() => setIsTimerWidgetOpen((prev) => !prev)}
+            isSplitMode={isSplitMode}
+            onToggleSplitMode={handleToggleSplitMode}
+            filterGroup={picker.filterGroup}
+            onFilterGroupChange={picker.setFilterGroup}
+            filterGender={picker.filterGender}
+            onFilterGenderChange={picker.setFilterGender}
+            excludeCalled={picker.excludeCalled}
+            onToggleExcludeCalled={() => picker.setExcludeCalled((prev) => !prev)}
+            autoResetOnModeChange={picker.autoResetOnModeChange}
+            onToggleAutoResetOnModeChange={picker.handleToggleAutoResetOnModeChange}
+            eligibleCount={
+              picker.pickMode === 'battle'
+                ? picker.eligibleBattles.length
+                : picker.pickMode === 'group4'
+                ? picker.eligibleGroups.length
+                : picker.pickMode === 'pair'
+                ? picker.eligiblePairs.length
+                : picker.eligibleSeats.length
+            }
+            eligibleSingleCount={picker.eligibleSeats.length}
+            eligiblePairCount={picker.eligiblePairs.length}
+            eligibleGroup4Count={picker.eligibleGroups.length}
+            eligibleBattleCount={picker.eligibleBattles.length}
+            pickMode={picker.pickMode}
+            onPickModeChange={picker.handlePickModeChange}
+            groupsList={picker.groupsList}
+            isRemoteConnected={remoteDeck.isRemoteConnected}
+            onOpenRemotePairing={() => remoteDeck.setIsRemoteModalOpen(true)}
+            calledCount={picker.calledStudentIds.size}
+            onClearSpinHistory={picker.handleClearSpinHistory}
+            onOpenCalledDrawer={() => picker.setIsCalledDrawerOpen(true)}
+            onResetView={handleResetView}
+            isLargeText={isLargeTextMode}
+            onToggleLargeText={handleToggleLargeText}
+          />
+        </Suspense>
       )}
 
       {/* Cột chính chứa sơ đồ lớp học */}
@@ -572,30 +575,34 @@ export const SeatingPage: React.FC = () => {
                 : 'w-full'
             }
           >
-            <WaitingBenchDrawer
-              position={benchPosition}
-              onTogglePosition={handleToggleBenchPosition}
-              unassignedStudents={seating.unassignedStudents}
-              selectedBenchStudent={seating.selectedBenchStudent}
-              onSelectBenchStudent={seating.setSelectedBenchStudent}
-              onDragStartBenchStudent={(_e, s) => seating.setDraggedBenchStudent(s)}
-              onDropOnBench={seating.handleDropOnBench}
-              onAutoSeatRemaining={seating.handleAutoSeatRemaining}
-              emptySeatCount={seating.emptySeatCount}
-            />
+            <Suspense fallback={null}>
+              <WaitingBenchDrawer
+                position={benchPosition}
+                onTogglePosition={handleToggleBenchPosition}
+                unassignedStudents={seating.unassignedStudents}
+                selectedBenchStudent={seating.selectedBenchStudent}
+                onSelectBenchStudent={seating.setSelectedBenchStudent}
+                onDragStartBenchStudent={(_e, s) => seating.setDraggedBenchStudent(s)}
+                onDropOnBench={seating.handleDropOnBench}
+                onAutoSeatRemaining={seating.handleAutoSeatRemaining}
+                emptySeatCount={seating.emptySeatCount}
+              />
+            </Suspense>
           </div>
         </div>
       </div>
 
       {isFullscreen && isSplitMode && (
-        <PresentationSidePanel
-          classId={classId}
-          classNameTitle={currentClass?.name || 'Lớp Học'}
-          spinHistory={picker.spinHistory}
-          onClearHistory={() => picker.setSpinHistory([])}
-          onClose={() => setIsSplitMode(false)}
-          isOpen={isSplitMode}
-        />
+        <Suspense fallback={null}>
+          <PresentationSidePanel
+            classId={classId}
+            classNameTitle={currentClass?.name || 'Lớp Học'}
+            spinHistory={picker.spinHistory}
+            onClearHistory={() => picker.setSpinHistory([])}
+            onClose={() => setIsSplitMode(false)}
+            isOpen={isSplitMode}
+          />
+        </Suspense>
       )}
 
       <SeatingModalsHost

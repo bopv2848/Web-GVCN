@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint . --max-warnings=0",
     "verify:rls": "node scripts/verify_rls_sql.js",
+    "verify:filesize": "node scripts/verify_file_sizes.js",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
