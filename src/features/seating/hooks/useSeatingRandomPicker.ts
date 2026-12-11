@@ -23,6 +23,12 @@ import {
   buildWinnerTaskNoteLine,
   awardBattlePointsToLedger,
 } from '../utils/seatingPickerRewardUtils';
+import {
+  pickWeightedBattle,
+  pickWeightedGroup4,
+  pickWeightedPair,
+  pickRandomSingle,
+} from '../utils/seatingPickerSelectionUtils';
 import { pointsService } from '../../points/services/pointsService';
 import { seatingRemoteService } from '../services/seatingRemoteService';
 import { playTickSound, playWinnerFanfare, playPointsChime } from '../../../utils/soundNotification';
@@ -290,63 +296,19 @@ export const useSeatingRandomPicker = ({
       setIsWinnerModalOpen(false);
       setIsBattleModalOpen(false);
 
-      const battlesWithUncalled = eligibleBattles.map((b) => {
-        const uncalledA = b.teamA.students.filter((s) => !calledStudentIds.has(s.id)).length;
-        const uncalledB = b.teamB.students.filter((s) => !calledStudentIds.has(s.id)).length;
-        return { battle: b, uncalledCount: uncalledA + uncalledB, uncalledA, uncalledB };
-      });
-      const maxUncalled = Math.max(0, ...battlesWithUncalled.map((x) => x.uncalledCount));
-      const pool =
-        maxUncalled > 0
-          ? battlesWithUncalled.filter((x) => x.uncalledCount === maxUncalled)
-          : battlesWithUncalled;
-      const chosenMeta = pool[Math.floor(Math.random() * pool.length)];
-      const chosenBattle: BattleMatch = {
-        ...chosenMeta.battle,
-        uncalledCountTeamA: chosenMeta.uncalledA,
-        uncalledCountTeamB: chosenMeta.uncalledB,
-      };
-      const allSeatKeys = `${chosenBattle.teamA.seatKeys.join(',')},${chosenBattle.teamB.seatKeys.join(',')}`;
-
+      const picked = pickWeightedBattle(eligibleBattles, calledStudentIds, timeStr);
       runSpinAnimation(
         () => {
           const rand = occupiedBattles[Math.floor(Math.random() * occupiedBattles.length)];
           return `${rand.teamA.seatKeys.join(',')},${rand.teamB.seatKeys.join(',')}`;
         },
-        allSeatKeys,
+        picked.seatKeys,
         () => {
-          setCurrentBattle(chosenBattle);
+          setCurrentBattle(picked.chosenBattle);
           if (remoteChannelRef.current) {
-            const firstStudent = chosenBattle.teamA.students[0];
-            seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, {
-              student: {
-                id: firstStudent.id,
-                fullName: firstStudent.fullName,
-                gender: firstStudent.gender,
-                groupName: firstStudent.groupName,
-              },
-              isBattle: true,
-              battleInfo: {
-                label: chosenBattle.label,
-                teamAName: `${chosenBattle.teamA.aisleName} (${chosenBattle.teamA.students.map((s) => s.fullName).join(', ')})`,
-                teamBName: `${chosenBattle.teamB.aisleName} (${chosenBattle.teamB.students.map((s) => s.fullName).join(', ')})`,
-              },
-            });
+            seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, picked.remotePayload);
           }
-
-          const allStudents = [...chosenBattle.teamA.students, ...chosenBattle.teamB.students];
-          const historyItems: SpinHistoryItem[] = allStudents.map((st, i) => ({
-            id: `spin_${Date.now() + i}_${st.id}`,
-            studentId: st.id,
-            studentName: st.fullName,
-            groupName: st.groupName,
-            aisleName: chosenBattle.teamA.students.some((s) => s.id === st.id)
-              ? chosenBattle.teamA.aisleName
-              : chosenBattle.teamB.aisleName,
-            deskNumber: chosenBattle.teamA.students.some((s) => s.id === st.id) ? 1 : 2,
-            time: timeStr,
-          }));
-          setSpinHistory((prev) => [...historyItems, ...prev]);
+          setSpinHistory((prev) => [...picked.historyItems, ...prev]);
           setTimeout(() => setIsBattleModalOpen(true), 350);
         }
       );
@@ -374,61 +336,16 @@ export const useSeatingRandomPicker = ({
       setWinnerStudent(null);
       setIsWinnerModalOpen(false);
 
-      const groupsWithUncalled = eligibleGroups.map((g) => ({
-        group: g,
-        uncalledCount: g.students.filter((s) => !calledStudentIds.has(s.id)).length,
-      }));
-      const maxUncalled = Math.max(0, ...groupsWithUncalled.map((x) => x.uncalledCount));
-      const pool =
-        maxUncalled > 0
-          ? groupsWithUncalled.filter((x) => x.uncalledCount === maxUncalled).map((x) => x.group)
-          : eligibleGroups;
-      const chosenGroup = pool[Math.floor(Math.random() * pool.length)];
-      const uncalledCount = chosenGroup.students.filter((s) => !calledStudentIds.has(s.id)).length;
-
+      const picked = pickWeightedGroup4(eligibleGroups, calledStudentIds, timeStr);
       runSpinAnimation(
         () => occupiedGroups[Math.floor(Math.random() * occupiedGroups.length)].seatKeys.join(','),
-        chosenGroup.seatKeys.join(','),
+        picked.seatKeys,
         () => {
-          setWinnerStudent({
-            student: chosenGroup.students[0],
-            seatKey: chosenGroup.seatKeys[0],
-            aisleName: chosenGroup.aisleName,
-            deskNumber: chosenGroup.deskStart,
-            isGroup4: true,
-            groupStudents: chosenGroup.students,
-            groupDeskLabel: chosenGroup.label,
-            uncalledCount,
-            totalMembers: chosenGroup.students.length,
-          });
+          setWinnerStudent(picked.winnerInfo);
           if (remoteChannelRef.current) {
-            seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, {
-              student: {
-                id: chosenGroup.students[0].id,
-                fullName: chosenGroup.students[0].fullName,
-                gender: chosenGroup.students[0].gender,
-                groupName: chosenGroup.students[0].groupName,
-                classRole: chosenGroup.students[0].classRole,
-                avatarUrl: chosenGroup.students[0].avatarUrl || undefined,
-              },
-              isGroup4: true,
-              groupStudents: chosenGroup.students.map((s) => ({
-                id: s.id,
-                fullName: s.fullName,
-                groupName: s.groupName,
-              })),
-            });
+            seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, picked.remotePayload);
           }
-          const groupHistoryItems: SpinHistoryItem[] = chosenGroup.students.map((st, i) => ({
-            id: `spin_${Date.now() + i}_${st.id}`,
-            studentId: st.id,
-            studentName: st.fullName,
-            groupName: st.groupName,
-            aisleName: chosenGroup.aisleName,
-            deskNumber: chosenGroup.deskStart,
-            time: timeStr,
-          }));
-          setSpinHistory((prev) => [...groupHistoryItems, ...prev]);
+          setSpinHistory((prev) => [...picked.historyItems, ...prev]);
           setTimeout(() => setIsWinnerModalOpen(true), 350);
         }
       );
@@ -456,82 +373,19 @@ export const useSeatingRandomPicker = ({
       setWinnerStudent(null);
       setIsWinnerModalOpen(false);
 
-      const pairsWithUncalled = eligiblePairs.map((p) => ({
-        pair: p,
-        uncalledCount:
-          (calledStudentIds.has(p.leftStudent.id) ? 0 : 1) +
-          (calledStudentIds.has(p.rightStudent.id) ? 0 : 1),
-      }));
-      const maxUncalled = Math.max(0, ...pairsWithUncalled.map((x) => x.uncalledCount));
-      const pool =
-        maxUncalled > 0
-          ? pairsWithUncalled.filter((x) => x.uncalledCount === maxUncalled).map((x) => x.pair)
-          : eligiblePairs;
-      const chosenPair = pool[Math.floor(Math.random() * pool.length)];
-      const uncalledCount =
-        (calledStudentIds.has(chosenPair.leftStudent.id) ? 0 : 1) +
-        (calledStudentIds.has(chosenPair.rightStudent.id) ? 0 : 1);
-
+      const picked = pickWeightedPair(eligiblePairs, calledStudentIds, timeStr);
       runSpinAnimation(
         () => {
           const rand = occupiedPairs[Math.floor(Math.random() * occupiedPairs.length)];
           return `${rand.leftSeatKey},${rand.rightSeatKey}`;
         },
-        `${chosenPair.leftSeatKey},${chosenPair.rightSeatKey}`,
+        picked.seatKeys,
         () => {
-          setWinnerStudent({
-            student: chosenPair.leftStudent,
-            seatKey: chosenPair.leftSeatKey,
-            aisleName: chosenPair.aisleName,
-            deskNumber: chosenPair.deskNumber,
-            partnerStudent: chosenPair.rightStudent,
-            partnerSeatKey: chosenPair.rightSeatKey,
-            isPair: true,
-            uncalledCount,
-            totalMembers: 2,
-          });
+          setWinnerStudent(picked.winnerInfo);
           if (remoteChannelRef.current) {
-            seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, {
-              student: {
-                id: chosenPair.leftStudent.id,
-                fullName: chosenPair.leftStudent.fullName,
-                gender: chosenPair.leftStudent.gender,
-                groupName: chosenPair.leftStudent.groupName,
-                classRole: chosenPair.leftStudent.classRole,
-                avatarUrl: chosenPair.leftStudent.avatarUrl || undefined,
-              },
-              isPair: true,
-              partnerStudent: {
-                id: chosenPair.rightStudent.id,
-                fullName: chosenPair.rightStudent.fullName,
-                gender: chosenPair.rightStudent.gender,
-                groupName: chosenPair.rightStudent.groupName,
-                classRole: chosenPair.rightStudent.classRole,
-                avatarUrl: chosenPair.rightStudent.avatarUrl || undefined,
-              },
-            });
+            seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, picked.remotePayload);
           }
-          setSpinHistory((prev) => [
-            {
-              id: `spin_${Date.now()}_${chosenPair.leftStudent.id}`,
-              studentId: chosenPair.leftStudent.id,
-              studentName: chosenPair.leftStudent.fullName,
-              groupName: chosenPair.leftStudent.groupName,
-              aisleName: chosenPair.aisleName,
-              deskNumber: chosenPair.deskNumber,
-              time: timeStr,
-            },
-            {
-              id: `spin_${Date.now() + 1}_${chosenPair.rightStudent.id}`,
-              studentId: chosenPair.rightStudent.id,
-              studentName: chosenPair.rightStudent.fullName,
-              groupName: chosenPair.rightStudent.groupName,
-              aisleName: chosenPair.aisleName,
-              deskNumber: chosenPair.deskNumber,
-              time: timeStr,
-            },
-            ...prev,
-          ]);
+          setSpinHistory((prev) => [...picked.historyItems, ...prev]);
           setTimeout(() => setIsWinnerModalOpen(true), 350);
         }
       );
@@ -570,45 +424,16 @@ export const useSeatingRandomPicker = ({
     setWinnerStudent(null);
     setIsWinnerModalOpen(false);
 
-    const chosen = eligibleSeats[Math.floor(Math.random() * eligibleSeats.length)];
+    const picked = pickRandomSingle(eligibleSeats, calledStudentIds, timeStr);
     runSpinAnimation(
       () => occupiedSeats[Math.floor(Math.random() * occupiedSeats.length)].key,
-      chosen.key,
+      picked.seatKeys,
       () => {
-        setWinnerStudent({
-          student: chosen.student,
-          seatKey: chosen.key,
-          aisleName: chosen.aisleName,
-          deskNumber: chosen.deskNumber,
-          isPair: false,
-          uncalledCount: calledStudentIds.has(chosen.student.id) ? 0 : 1,
-          totalMembers: 1,
-        });
+        setWinnerStudent(picked.winnerInfo);
         if (remoteChannelRef.current) {
-          seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, {
-            student: {
-              id: chosen.student.id,
-              fullName: chosen.student.fullName,
-              gender: chosen.student.gender,
-              groupName: chosen.student.groupName,
-              classRole: chosen.student.classRole,
-              avatarUrl: chosen.student.avatarUrl || undefined,
-            },
-            isPair: false,
-          });
+          seatingRemoteService.broadcastSpinResult(remoteChannelRef.current, picked.remotePayload);
         }
-        setSpinHistory((prev) => [
-          {
-            id: `spin_${Date.now()}_${chosen.student.id}`,
-            studentId: chosen.student.id,
-            studentName: chosen.student.fullName,
-            groupName: chosen.student.groupName,
-            aisleName: chosen.aisleName,
-            deskNumber: chosen.deskNumber,
-            time: timeStr,
-          },
-          ...prev,
-        ]);
+        setSpinHistory((prev) => [...picked.historyItems, ...prev]);
         setTimeout(() => setIsWinnerModalOpen(true), 350);
       }
     );

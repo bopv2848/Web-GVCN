@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { Student, Group } from '../../../types/student';
-import { getUserInitial } from '../../../utils/userUtils';
 import { AssignOfficerModal } from './AssignOfficerModal';
 import { AddCustomRoleModal } from './AddCustomRoleModal';
+import { OfficerPositionCard } from './OfficerPositionCard';
+import { OfficerOrgStatsBanner } from './OfficerOrgStatsBanner';
 import { customRolesService, type CustomOfficerRole } from '../services/customRolesService';
 import { studentService } from '../services/studentService';
 import { normalizeRoleToOption } from '../utils/roleUtils';
@@ -238,7 +239,6 @@ export const ClassOfficerOrgChart: React.FC<ClassOfficerOrgChartProps> = ({
     }
   };
 
-  // Hàm hiển thị Thẻ Cán Sự
   const renderOfficerCard = (
     student: Student | undefined,
     roleTitle: string,
@@ -246,185 +246,24 @@ export const ClassOfficerOrgChart: React.FC<ClassOfficerOrgChartProps> = ({
     borderColor = 'border-slate-200',
     bgColor = 'bg-white',
     customRoleId?: string
-  ) => {
-    // 1. Thẻ khi CHƯA PHÂN CÔNG
-    if (!student) {
-      return (
-        <div
-          onClick={() => handleOpenAssignModal(roleTitle, icon, undefined, customRoleId)}
-          className={`group p-4 rounded-2xl border-2 border-dashed ${borderColor} ${bgColor} hover:border-primary hover:bg-primary/5 transition-all duration-200 cursor-pointer flex flex-col items-center justify-center text-center min-h-[140px] relative shadow-2xs`}
-        >
-          <span className="text-3xl mb-1 group-hover:scale-110 transition-transform opacity-70">
-            {icon}
-          </span>
-          <span className="text-xs font-black text-slate-700 uppercase tracking-wide">
-            {roleTitle}
-          </span>
-          <span className="text-[11px] text-amber-700 font-bold mt-0.5 italic">
-            Chưa phân công
-          </span>
-          <button
-            type="button"
-            className="mt-2 px-3 py-1 bg-primary text-white rounded-xl text-[11px] font-black shadow-2xs group-hover:bg-primary-hover active:scale-95 transition-all cursor-pointer flex items-center gap-1"
-          >
-            <span>+</span> Phân công em này
-          </button>
-        </div>
-      );
-    }
-
-    // 2. Thẻ khi ĐÃ CÓ HỌC SINH ĐẢM NHIỆM
-    return (
-      <div
-        onClick={() => onSelectOfficer(student)}
-        className={`group p-4 rounded-2xl border ${borderColor} ${bgColor} shadow-xs hover:shadow-md hover:border-primary/50 transition-all duration-200 cursor-pointer flex flex-col justify-between`}
-      >
-        <div className="flex items-start gap-3">
-          <div className="relative flex-shrink-0">
-            <div className="w-11 h-11 rounded-2xl bg-primary text-white font-black text-sm flex items-center justify-center shadow-xs overflow-hidden border border-slate-200">
-              {student.avatarUrl ? (
-                <img src={student.avatarUrl} alt={student.fullName} className="w-full h-full object-cover" />
-              ) : (
-                getUserInitial(student.fullName)
-              )}
-            </div>
-            <span className="absolute -bottom-1 -right-1 text-sm">{icon}</span>
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-black uppercase tracking-wider text-primary">
-                {student.classRole || roleTitle}
-              </span>
-              <span className="text-[10px] font-semibold text-slate-400">
-                • {student.groupName || 'Tổ'}
-              </span>
-            </div>
-            <h4 className="text-sm font-black text-slate-850 truncate group-hover:text-primary transition-colors">
-              {student.fullName}
-            </h4>
-            <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
-              {student.gender} • {student.code || 'HS'}
-            </p>
-          </div>
-
-          {/* Nút thao tác phân công lại trên góc thẻ */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenAssignModal(roleTitle, icon, student, customRoleId);
-              }}
-              className="p-1.5 rounded-xl bg-slate-100 hover:bg-primary hover:text-white text-slate-600 transition-all text-xs cursor-pointer shadow-2xs"
-              title={`Đổi học sinh khác cho vị trí ${roleTitle}`}
-            >
-              🔄
-            </button>
-            {customRoleId && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteCustomRole(customRoleId, roleTitle);
-                }}
-                className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 transition-all text-xs cursor-pointer shadow-2xs"
-                title="Xóa nhiệm vụ tùy chỉnh này"
-              >
-                🗑️
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-          <span className="text-slate-400 font-medium group-hover:text-primary flex items-center gap-1">
-            📖 Nhiệm vụ tự quản
-          </span>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleOpenAssignModal(roleTitle, icon, student, customRoleId);
-            }}
-            className="text-primary font-black hover:underline cursor-pointer"
-          >
-            Đổi em khác →
-          </button>
-        </div>
-      </div>
-    );
-  };
+  ) => (
+    <OfficerPositionCard
+      student={student}
+      roleTitle={roleTitle}
+      icon={icon}
+      borderColor={borderColor}
+      bgColor={bgColor}
+      customRoleId={customRoleId}
+      onSelectOfficer={onSelectOfficer}
+      onOpenAssign={handleOpenAssignModal}
+      onDeleteCustomRole={handleDeleteCustomRole}
+    />
+  );
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* 0. THANH CHỈ SỐ THỐNG KÊ NHÂN SỰ TỰ QUẢN TOÀN DIỆN */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-gradient-to-br from-slate-50 via-white to-slate-50 p-3.5 sm:p-4 rounded-3xl border border-slate-200/90 shadow-2xs">
-        {/* Thẻ 1: Sĩ số toàn lớp */}
-        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">Sĩ Số Toàn Lớp</span>
-            <span className="text-base">👥</span>
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-slate-850">
-              {officerStats.totalStudents} <span className="text-xs font-bold text-slate-400">học sinh</span>
-            </div>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">100% thành viên tham gia nề nếp</p>
-          </div>
-        </div>
-
-        {/* Thẻ 2: Cán sự Cấp Lớp */}
-        <div className="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200/80 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-amber-800">Cán Sự Cấp Lớp</span>
-            <span className="text-base">👑</span>
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-amber-900">
-              {officerStats.classOfficersAssignedCount}
-              <span className="text-xs font-bold text-amber-700/80">/{officerStats.classLevelTotalSlots} vị trí</span>
-            </div>
-            <p className="text-[11px] text-amber-800 font-medium mt-0.5">
-              {officerStats.vacantClassSlots > 0 ? `Còn khuyết ${officerStats.vacantClassSlots} vị trí (Thủ quỹ)` : 'Đã đủ định biên'}
-            </p>
-          </div>
-        </div>
-
-        {/* Thẻ 3: Ban Tự Quản 4 Tổ */}
-        <div className="bg-blue-50/60 p-3.5 rounded-2xl border border-blue-200/80 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-blue-800">Ban Tự Quản 4 Tổ</span>
-            <span className="text-base">🚩</span>
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-blue-900">
-              {officerStats.groupLeadersAssignedCount}
-              <span className="text-xs font-bold text-blue-700/80">/{officerStats.groupTotalSlots} vị trí</span>
-            </div>
-            <p className="text-[11px] text-blue-800 font-medium mt-0.5">
-              {officerStats.vacantGroupSlots === 0 ? 'Đầy đủ 4 Tổ trưởng & 4 Tổ phó' : `Khuyết ${officerStats.vacantGroupSlots} vị trí`}
-            </p>
-          </div>
-        </div>
-
-        {/* Thẻ 4: Tổng Nhân Sự Tự Quản */}
-        <div className="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200/80 shadow-2xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-800">Tổng Đã Phân Công</span>
-            <span className="text-base">🎖️</span>
-          </div>
-          <div className="mt-2">
-            <div className="text-2xl font-black text-emerald-900">
-              {officerStats.totalOfficersAssigned}
-              <span className="text-xs font-bold text-emerald-700/80">/{officerStats.totalSlots} cán bộ</span>
-            </div>
-            <p className="text-[11px] text-emerald-800 font-medium mt-0.5">
-              Chiếm ~{Math.round((officerStats.totalOfficersAssigned / (officerStats.totalStudents || 1)) * 100)}% sĩ số tự quản
-            </p>
-          </div>
-        </div>
-      </div>
+      <OfficerOrgStatsBanner stats={officerStats} />
 
       {/* 1. CẤP CHỈ ĐẠO & ĐIỀU HÀNH CHUNG */}
       <div className="flex flex-col items-center">

@@ -9,16 +9,19 @@ import { StudentCard } from '../components/StudentCard';
 import { StudentsFilterToolbar } from '../components/StudentsFilterToolbar';
 import { StudentsBatchActionBar } from '../components/StudentsBatchActionBar';
 import { StudentsModalsHost } from '../components/StudentsModalsHost';
+import { StudentsHeaderAndStats } from '../components/StudentsHeaderAndStats';
 import { customRolesService } from '../services/customRolesService';
 import {
   isSameOfficerRole,
-  isRedFlagRole,
-  isClassLevelOfficerRole,
-  isGroupLevelOfficerRole,
-  isAnyOfficerRole,
   normalizeRoleToOption,
   getOfficerRoleQuota,
 } from '../utils/roleUtils';
+import {
+  computeOfficerRoleCounts,
+  filterStudents,
+  computeStudentTalentStats,
+  computeStudentKpiStats,
+} from '../utils/studentsFilterUtils';
 import { Button } from '../../../components/common/Button';
 import { LoadingSpinner } from '../../../components/common/LoadingSpinner';
 
@@ -87,126 +90,35 @@ export const StudentsPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  const classOfficerCount = useMemo(
-    () => students.filter((s) => isClassLevelOfficerRole(s.classRole)).length,
+  const { classOfficerCount, groupLeaderCount, totalAssignedOfficers, redFlagCount } = useMemo(
+    () => computeOfficerRoleCounts(students),
     [students]
   );
 
-  const groupLeaderCount = useMemo(
-    () => students.filter((s) => isGroupLevelOfficerRole(s.classRole)).length,
-    [students]
+  const filteredStudents = useMemo(
+    () =>
+      filterStudents(students, {
+        searchQuery,
+        selectedGroup,
+        selectedRoleFilter,
+        selectedGender,
+        selectedBoardingFilter,
+        selectedTalentFilter,
+      }),
+    [
+      students,
+      searchQuery,
+      selectedGroup,
+      selectedRoleFilter,
+      selectedGender,
+      selectedBoardingFilter,
+      selectedTalentFilter,
+    ]
   );
 
-  const totalAssignedOfficers = useMemo(
-    () => students.filter((s) => isAnyOfficerRole(s.classRole)).length,
-    [students]
-  );
+  const talentStats = useMemo(() => computeStudentTalentStats(students), [students]);
 
-  const redFlagCount = useMemo(
-    () => students.filter((s) => isRedFlagRole(s.classRole)).length,
-    [students]
-  );
-
-  const filteredStudents = useMemo(() => {
-    return students.filter((s) => {
-      const q = searchQuery.toLowerCase().trim();
-      const matchSearch =
-        !q ||
-        s.fullName.toLowerCase().includes(q) ||
-        s.code?.toLowerCase().includes(q) ||
-        s.talents?.toLowerCase().includes(q) ||
-        s.goals?.toLowerCase().includes(q);
-
-      const isClassOfficer = isClassLevelOfficerRole(s.classRole);
-      const isGroupLeader = isGroupLevelOfficerRole(s.classRole);
-      const isOfficer = isAnyOfficerRole(s.classRole);
-      const isRedFlag = isRedFlagRole(s.classRole);
-
-      let matchGroup = true;
-      if (selectedGroup === 'officers') matchGroup = isOfficer;
-      else if (selectedGroup === 'class_officers') matchGroup = isClassOfficer;
-      else if (selectedGroup === 'group_leaders') matchGroup = isGroupLeader;
-      else if (selectedGroup === 'co_do') matchGroup = isRedFlag;
-      else if (selectedGroup !== 'all') matchGroup = s.groupName === selectedGroup;
-
-      let matchRole = true;
-      if (selectedRoleFilter === 'officers') matchRole = isOfficer;
-      else if (selectedRoleFilter === 'class_officers') matchRole = isClassOfficer;
-      else if (selectedRoleFilter === 'group_leaders') matchRole = isGroupLeader;
-      else if (selectedRoleFilter === 'co_do') matchRole = isRedFlag;
-      else if (selectedRoleFilter === 'Thành viên') {
-        matchRole = !s.classRole || normalizeRoleToOption(s.classRole) === 'Thành viên';
-      } else if (selectedRoleFilter !== 'all') {
-        matchRole = isSameOfficerRole(s.classRole, selectedRoleFilter);
-      }
-
-      const matchGender = selectedGender === 'all' || s.gender === selectedGender;
-      const studentBoarding = s.boardingType || 'Ngoại trú';
-      const matchBoarding =
-        selectedBoardingFilter === 'all' || studentBoarding === selectedBoardingFilter;
-
-      let matchTalent = true;
-      if (selectedTalentFilter === 'has_talent') {
-        matchTalent = Boolean(s.talents && s.talents.trim().length > 0);
-      } else if (selectedTalentFilter !== 'all') {
-        matchTalent = Boolean(
-          s.talents && s.talents.toLowerCase().includes(selectedTalentFilter.toLowerCase().trim())
-        );
-      }
-
-      return matchSearch && matchGroup && matchRole && matchGender && matchBoarding && matchTalent;
-    });
-  }, [
-    students,
-    searchQuery,
-    selectedGroup,
-    selectedRoleFilter,
-    selectedGender,
-    selectedBoardingFilter,
-    selectedTalentFilter,
-  ]);
-
-  const talentStats = useMemo(() => {
-    const totalWithTalents = students.filter((s) => s.talents && s.talents.trim().length > 0).length;
-    const footballCount = students.filter((s) => s.talents?.toLowerCase().includes('bóng đá')).length;
-    const drawingCount = students.filter((s) => s.talents?.toLowerCase().includes('vẽ')).length;
-    const mcCount = students.filter(
-      (s) =>
-        s.talents?.toLowerCase().includes('mc') ||
-        s.talents?.toLowerCase().includes('thuyết trình') ||
-        s.talents?.toLowerCase().includes('dẫn chương trình')
-    ).length;
-    const badmintonCount = students.filter((s) => s.talents?.toLowerCase().includes('cầu lông')).length;
-    const chessCount = students.filter((s) => s.talents?.toLowerCase().includes('cờ vua')).length;
-    const swimmingCount = students.filter((s) => s.talents?.toLowerCase().includes('bơi')).length;
-    const musicCount = students.filter(
-      (s) =>
-        s.talents?.toLowerCase().includes('hát') ||
-        s.talents?.toLowerCase().includes('nhạc') ||
-        s.talents?.toLowerCase().includes('đàn')
-    ).length;
-    return {
-      totalWithTalents,
-      footballCount,
-      drawingCount,
-      mcCount,
-      badmintonCount,
-      chessCount,
-      swimmingCount,
-      musicCount,
-    };
-  }, [students]);
-
-  const stats = useMemo(() => {
-    const total = students.length;
-    const maleCount = students.filter((s) => s.gender === 'Nam').length;
-    const femaleCount = students.filter((s) => s.gender === 'Nữ').length;
-    const dayCount = students.filter((s) => (s.boardingType || 'Ngoại trú') === 'Ngoại trú').length;
-    const boardingCount = students.filter((s) => s.boardingType === 'Bán trú').length;
-    const residentCount = students.filter((s) => s.boardingType === 'Nội trú').length;
-    const guardianLinkedCount = students.filter((s) => s.guardianStatus === 'active').length;
-    return { total, maleCount, femaleCount, dayCount, boardingCount, residentCount, guardianLinkedCount };
-  }, [students]);
+  const stats = useMemo(() => computeStudentKpiStats(students), [students]);
 
   const handleSaveStudent = async (formData: StudentFormData) => {
     const quota = getOfficerRoleQuota(formData.classRole);
@@ -340,117 +252,19 @@ export const StudentsPage: React.FC = () => {
 
   return (
     <div className="space-y-6 relative">
-      {/* Top Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-5 md:p-6 rounded-3xl border border-slate-200/80 shadow-xs">
-        <div>
-          <h2 className="text-xl md:text-2xl font-black text-slate-850 tracking-tight">
-            Tổ Chức Lớp Học & Phân Tổ
-          </h2>
-          <p className="text-xs text-slate-500 font-semibold mt-1">
-            Quản lý danh sách học sinh, cơ cấu ban cán sự, phân chia 4 tổ và liên kết phụ huynh
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {canDeleteAll && students.length > 0 && (
-            <Button
-              type="button"
-              onClick={() => setIsDeleteAllOpen(true)}
-              variant="outline"
-              size="md"
-              className="flex-1 sm:flex-initial text-xs font-bold border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-300 transition-all"
-              title="Xóa toàn bộ danh sách học sinh để nạp danh sách mới"
-            >
-              🗑️ Xóa tất cả ({students.length})
-            </Button>
-          )}
-          {canDeleteAll && students.length > 0 && (
-            <Button
-              type="button"
-              onClick={() => setIsReorderOpen(true)}
-              variant="outline"
-              size="md"
-              className="flex-1 sm:flex-initial text-xs font-bold border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 transition-all"
-              title="Đánh lại số thứ tự và cập nhật mã học sinh liên tục từ 1 đến N theo bảng chữ cái tiếng Việt"
-            >
-              🔢 Đánh lại STT ({students.length})
-            </Button>
-          )}
-          <Button
-            onClick={() => setIsBatchAvatarOpen(true)}
-            variant="outline"
-            size="md"
-            className="flex-1 sm:flex-initial text-xs font-bold border-sky-200 text-sky-700 hover:bg-sky-50 hover:border-sky-300 transition-all"
-            title="Kéo thả hàng loạt ảnh thẻ học sinh tự động ghép theo STT hoặc Tên"
-          >
-            📸 Ghép ảnh thẻ ({students.length})
-          </Button>
-          <Button
-            onClick={() => setIsImportOpen(true)}
-            variant="outline"
-            size="md"
-            className="flex-1 sm:flex-initial text-xs font-bold"
-          >
-            📊 Nhập / Xuất Excel
-          </Button>
-          <Button
-            onClick={() => {
-              setEditingStudent(null);
-              setIsFormOpen(true);
-            }}
-            variant="primary"
-            size="md"
-            className="flex-1 sm:flex-initial text-xs font-black"
-          >
-            + THÊM HỌC SINH
-          </Button>
-        </div>
-      </div>
-
-      {/* KPI Stats Banner */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Sĩ số lớp</span>
-          <p className="text-2xl font-black text-primary mt-1">
-            {stats.total} <span className="text-xs font-semibold text-slate-400">học sinh</span>
-          </p>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Giới tính</span>
-          <p className="text-2xl font-black text-slate-800 mt-1">
-            <span className="text-blueAccent">{stats.maleCount}♂</span> /{' '}
-            <span className="text-rose-500">{stats.femaleCount}♀</span>
-          </p>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">Lưu trú</span>
-          <p className="text-xl md:text-2xl font-black text-slate-800 mt-1">
-            <span className="text-emerald-600" title="Ngoại trú">
-              {stats.dayCount} Ngoại
-            </span>
-            <span className="text-slate-300 mx-1">/</span>
-            <span className="text-amber-600" title="Bán trú">
-              {stats.boardingCount} Bán
-            </span>
-            {stats.residentCount > 0 && (
-              <>
-                <span className="text-slate-300 mx-1">/</span>
-                <span className="text-indigo-600" title="Nội trú">
-                  {stats.residentCount} Nội
-                </span>
-              </>
-            )}
-          </p>
-        </div>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-bold text-slate-400 uppercase">
-            Liên kết Phụ huynh
-          </span>
-          <p className="text-2xl font-black text-emerald-600 mt-1">
-            {stats.guardianLinkedCount}/{stats.total}
-          </p>
-        </div>
-      </div>
+      <StudentsHeaderAndStats
+        studentCount={students.length}
+        canDeleteAll={canDeleteAll}
+        stats={stats}
+        onOpenDeleteAll={() => setIsDeleteAllOpen(true)}
+        onOpenReorder={() => setIsReorderOpen(true)}
+        onOpenBatchAvatar={() => setIsBatchAvatarOpen(true)}
+        onOpenImport={() => setIsImportOpen(true)}
+        onOpenAddStudent={() => {
+          setEditingStudent(null);
+          setIsFormOpen(true);
+        }}
+      />
 
       {/* Tab Switcher */}
       <div className="flex items-center gap-2 border-b border-slate-200/80 pb-2">
