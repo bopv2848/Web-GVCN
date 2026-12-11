@@ -16,6 +16,13 @@ import {
   filterEligibleGroups,
   filterEligibleBattles,
 } from '../utils/seatingRandomPickerUtils';
+import {
+  appendPresentationNote,
+  patchWinnerSpinHistory,
+  awardWinnerPointsToLedger,
+  buildWinnerTaskNoteLine,
+  awardBattlePointsToLedger,
+} from '../utils/seatingPickerRewardUtils';
 import { pointsService } from '../../points/services/pointsService';
 import { seatingRemoteService } from '../services/seatingRemoteService';
 import { playTickSound, playWinnerFanfare, playPointsChime } from '../../../utils/soundNotification';
@@ -610,63 +617,9 @@ export const useSeatingRandomPicker = ({
   const handleAwardPoints = async (points: number, reason: string) => {
     if (!winnerStudent) return;
     try {
-      if (winnerStudent.isGroup4 && winnerStudent.groupStudents) {
-        for (const st of winnerStudent.groupStudents) {
-          await pointsService.createTransaction({
-            classId,
-            targetType: 'student',
-            studentId: st.id,
-            points,
-            stars: Math.max(1, Math.floor(points / 2)),
-            reason,
-            note: `Thưởng nhóm thảo luận từ Vòng quay may mắn (${st.fullName})`,
-          });
-        }
-      } else {
-        await pointsService.createTransaction({
-          classId,
-          targetType: 'student',
-          studentId: winnerStudent.student.id,
-          points,
-          stars: Math.max(1, Math.floor(points / 2)),
-          reason,
-          note: `Thưởng trực tiếp từ Vòng quay may mắn (${winnerStudent.student.fullName})`,
-        });
-
-        if (winnerStudent.isPair && winnerStudent.partnerStudent) {
-          await pointsService.createTransaction({
-            classId,
-            targetType: 'student',
-            studentId: winnerStudent.partnerStudent.id,
-            points,
-            stars: Math.max(1, Math.floor(points / 2)),
-            reason,
-            note: `Thưởng trực tiếp từ Vòng quay may mắn đôi bạn (${winnerStudent.partnerStudent.fullName})`,
-          });
-        }
-      }
-
-      playPointsChime();
+      await awardWinnerPointsToLedger(classId, winnerStudent, points, reason);
       setSpinHistory((prev) =>
-        prev.map((item, idx) => {
-          if (winnerStudent.isGroup4 && winnerStudent.groupStudents) {
-            const ids = new Set(winnerStudent.groupStudents.map((s) => s.id));
-            if (ids.has(item.studentId) && idx < winnerStudent.groupStudents.length) {
-              return { ...item, awardedPoints: points };
-            }
-          } else if (winnerStudent.isPair && winnerStudent.partnerStudent) {
-            if (
-              (idx === 0 || idx === 1) &&
-              (item.studentId === winnerStudent.student.id ||
-                item.studentId === winnerStudent.partnerStudent.id)
-            ) {
-              return { ...item, awardedPoints: points };
-            }
-          } else if (idx === 0 && item.studentId === winnerStudent.student.id) {
-            return { ...item, awardedPoints: points };
-          }
-          return item;
-        })
+        patchWinnerSpinHistory(prev, winnerStudent, { awardedPoints: points })
       );
     } catch (err) {
       console.error('Lỗi khi cộng điểm thi đua:', err);
@@ -675,43 +628,8 @@ export const useSeatingRandomPicker = ({
 
   const handleAssignTask = (taskText: string) => {
     if (!winnerStudent) return;
-
-    setSpinHistory((prev) =>
-      prev.map((item, idx) => {
-        if (winnerStudent.isGroup4 && winnerStudent.groupStudents) {
-          const ids = new Set(winnerStudent.groupStudents.map((s) => s.id));
-          if (ids.has(item.studentId) && idx < winnerStudent.groupStudents.length) {
-            return { ...item, assignedTask: taskText };
-          }
-        } else if (winnerStudent.isPair && winnerStudent.partnerStudent) {
-          if (
-            (idx === 0 || idx === 1) &&
-            (item.studentId === winnerStudent.student.id ||
-              item.studentId === winnerStudent.partnerStudent.id)
-          ) {
-            return { ...item, assignedTask: taskText };
-          }
-        } else if (idx === 0 && item.studentId === winnerStudent.student.id) {
-          return { ...item, assignedTask: taskText };
-        }
-        return item;
-      })
-    );
-
-    try {
-      const storageKey = `web_gvcn_presentation_notes_${classId}`;
-      const currentNotes = localStorage.getItem(storageKey) || '';
-      let targetName = winnerStudent.student.fullName;
-      if (winnerStudent.isGroup4 && winnerStudent.groupStudents) {
-        targetName = `Nhóm ${winnerStudent.groupDeskLabel || ''} (${winnerStudent.groupStudents.map((s) => s.fullName).join(', ')})`;
-      } else if (winnerStudent.isPair && winnerStudent.partnerStudent) {
-        targetName = `Đôi bạn (${winnerStudent.student.fullName} & ${winnerStudent.partnerStudent.fullName})`;
-      }
-      const taskLine = `\n📌 Phân công ${targetName}: ${taskText}`;
-      localStorage.setItem(storageKey, currentNotes ? `${currentNotes}${taskLine}` : taskLine.trim());
-    } catch (e) {
-      console.error('Lỗi khi lưu phân công nhiệm vụ vào bảng dặn dò:', e);
-    }
+    setSpinHistory((prev) => patchWinnerSpinHistory(prev, winnerStudent, { assignedTask: taskText }));
+    appendPresentationNote(classId, buildWinnerTaskNoteLine(winnerStudent, taskText));
   };
 
   const handleAwardBattlePoints = async (
@@ -721,40 +639,7 @@ export const useSeatingRandomPicker = ({
   ) => {
     if (!currentBattle) return;
     try {
-      const studentsToAward =
-        team === 'teamA'
-          ? currentBattle.teamA.students
-          : team === 'teamB'
-          ? currentBattle.teamB.students
-          : [...currentBattle.teamA.students, ...currentBattle.teamB.students];
-
-      for (const st of studentsToAward) {
-        await pointsService.createTransaction({
-          classId,
-          targetType: 'student',
-          studentId: st.id,
-          points,
-          stars: Math.max(1, Math.floor(points / 2)),
-          reason,
-          note: `Thưởng thi đấu đối kháng (${st.fullName})`,
-        });
-      }
-
-      playPointsChime();
-      try {
-        const noteKey = `web_gvcn_presentation_notes_${classId}`;
-        const currentNotes = localStorage.getItem(noteKey) || '';
-        const winText =
-          team === 'teamA'
-            ? `${currentBattle.teamA.name} THẮNG`
-            : team === 'teamB'
-            ? `${currentBattle.teamB.name} THẮNG`
-            : 'HÒA NHAU';
-        const appendText = `\n⚔️ Đối kháng: ${currentBattle.label} ➔ ${winText} (+${points}đ)`;
-        localStorage.setItem(noteKey, currentNotes ? `${currentNotes}${appendText}` : appendText.trim());
-      } catch (e) {
-        console.error('Lỗi ghi nhật ký đối kháng:', e);
-      }
+      await awardBattlePointsToLedger(classId, currentBattle, team, points, reason);
     } catch (err) {
       console.error('Lỗi cộng điểm đối kháng:', err);
     }
@@ -762,14 +647,7 @@ export const useSeatingRandomPicker = ({
 
   const handleAssignBattleTask = (taskText: string) => {
     if (!currentBattle) return;
-    try {
-      const noteKey = `web_gvcn_presentation_notes_${classId}`;
-      const currentNotes = localStorage.getItem(noteKey) || '';
-      const appendText = `\n⚔️ Thử thách đối kháng [${currentBattle.label}]: ${taskText}`;
-      localStorage.setItem(noteKey, currentNotes ? `${currentNotes}${appendText}` : appendText.trim());
-    } catch (e) {
-      console.error('Lỗi lưu thử thách đối kháng:', e);
-    }
+    appendPresentationNote(classId, `⚔️ Thử thách đối kháng [${currentBattle.label}]: ${taskText}`);
   };
 
   return {

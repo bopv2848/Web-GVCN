@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TeamBattleModal } from '../TeamBattleModal';
 import type { BattleMatch } from '../../types/battleTypes';
@@ -94,7 +94,9 @@ describe('TeamBattleModal Component', () => {
     );
 
     const awardBtnA = screen.getByRole('button', { name: /\+5 Điểm Đội A Thắng/i });
-    fireEvent.click(awardBtnA);
+    await act(async () => {
+      fireEvent.click(awardBtnA);
+    });
 
     expect(handleAward).toHaveBeenCalledWith('teamA', 5, expect.any(String));
   });
@@ -112,7 +114,9 @@ describe('TeamBattleModal Component', () => {
     );
 
     const awardBtnB = screen.getByRole('button', { name: /\+5 Điểm Đội B Thắng/i });
-    fireEvent.click(awardBtnB);
+    await act(async () => {
+      fireEvent.click(awardBtnB);
+    });
 
     expect(handleAward).toHaveBeenCalledWith('teamB', 5, expect.any(String));
   });
@@ -130,7 +134,9 @@ describe('TeamBattleModal Component', () => {
     );
 
     const drawBtn = screen.getByRole('button', { name: /🤝 Hòa \(\+3đ\)/i });
-    fireEvent.click(drawBtn);
+    await act(async () => {
+      fireEvent.click(drawBtn);
+    });
 
     expect(handleAward).toHaveBeenCalledWith('both', 3, expect.any(String));
   });
@@ -246,7 +252,7 @@ describe('TeamBattleModal Component', () => {
     expect(screen.getByRole('button', { name: /⏸️ Dừng/i })).toBeInTheDocument();
   });
 
-  it('tự động gợi ý và cộng thêm +1đ Thưởng tốc độ khi Đội A thắng trước khi hết giờ', () => {
+  it('tự động gợi ý và cộng thêm +1đ Thưởng tốc độ khi Đội A thắng trước khi hết giờ', async () => {
     const handleAward = vi.fn().mockResolvedValue(undefined);
     render(
       <TeamBattleModal
@@ -269,7 +275,9 @@ describe('TeamBattleModal Component', () => {
     const awardBtnA = screen.getByRole('button', { name: /\+6 Điểm Đội A Thắng/i });
     expect(awardBtnA).toBeInTheDocument();
 
-    fireEvent.click(awardBtnA);
+    await act(async () => {
+      fireEvent.click(awardBtnA);
+    });
     expect(handleAward).toHaveBeenCalledWith('teamA', 6, expect.stringContaining('thưởng tốc độ phản xạ'));
   });
 });

@@ -48,6 +48,11 @@ describe('QuickAbsenceModal Component Tests', () => {
     expect(screen.getByText(/Ghi Nhận Vắng Nhanh Cho Tiết Này/i)).toBeInTheDocument();
     expect(screen.getByText(/Buổi Sáng/i)).toBeInTheDocument();
     expect(screen.getByText(/Tiết 3 hiện tại/i)).toBeInTheDocument();
+
+    // Đợi danh sách học sinh từ useEffect tải xong hoàn toàn trong act()
+    await waitFor(() => {
+      expect(screen.getByText('Đỗ Bảo An')).toBeInTheDocument();
+    });
   });
 
   it('tải danh sách học sinh và cho phép tìm kiếm theo tên', async () => {
@@ -95,8 +100,12 @@ describe('QuickAbsenceModal Component Tests', () => {
   it('hiển thị danh sách học sinh đang vắng và cho phép bấm "Quay lại lớp" (1-chạm)', async () => {
     render(<QuickAbsenceModal {...defaultProps} />);
 
-    // Học sinh đang vắng là Trần Minh Tâm
-    expect(screen.getByText('Trần Minh Tâm')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText('Đỗ Bảo An')).toBeInTheDocument();
+    });
+
+    // Học sinh đang vắng là Trần Minh Tâm (xuất hiện ở cả lưới chọn và danh sách đang vắng)
+    expect(screen.getAllByText('Trần Minh Tâm').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Đau bụng \(xuống Y tế\)/i)).toBeInTheDocument();
 
     const returnBtn = screen.getByRole('button', { name: /Quay lại lớp/i });

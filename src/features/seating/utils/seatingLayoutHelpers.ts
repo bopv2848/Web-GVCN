@@ -111,3 +111,45 @@ export async function persistModeAssignments(params: {
     console.warn(`Lỗi lưu ${contextLabel} [${viewMode.toUpperCase()}]:`, err);
   }
 }
+
+export async function loadInitial2DAnd3DAssignments(params: {
+  classId: string;
+  layoutId: string;
+  students: Student[];
+}): Promise<{
+  assignments2D: SeatAssignmentWithStudent[];
+  assignments3D: SeatAssignmentWithStudent[];
+}> {
+  const { classId, layoutId, students } = params;
+  const studentMap = new Map<string, Student>(students.map((s) => [s.id, s]));
+
+  // Tải sơ đồ 2D (Ưu tiên Cloud, dự phòng LocalStorage, sau cùng tự gieo mặc định)
+  let assigns2D = await seatingService.getSeatAssignmentsWithStudents(layoutId, classId);
+  if (!assigns2D || assigns2D.length === 0 || !assigns2D.some((a) => !!a.student)) {
+    const cached2D = readCachedAssignments(`seating_assignments_${classId}`);
+    if (cached2D) assigns2D = cached2D;
+  }
+  assigns2D = normalizeAssignmentsWithStudents(assigns2D, studentMap);
+  if (assigns2D.length === 0 || !assigns2D.some((a) => !!a.student)) {
+    assigns2D = await seatingService.seedDefaultAssignments(layoutId, students);
+  }
+  writeCachedAssignments(`seating_assignments_${classId}`, assigns2D);
+
+  // Tải sơ đồ 3D độc lập (Ưu tiên Cloud, dự phòng LocalStorage, khởi tạo bản sao từ 2D nếu trống)
+  let assigns3D = await seatingService.getSeatAssignments3DWithStudents(layoutId, classId);
+  if (!assigns3D || assigns3D.length === 0 || !assigns3D.some((a) => !!a.student)) {
+    const cached3D = readCachedAssignments(`seating_assignments_3d_${classId}`, studentMap);
+    if (cached3D) assigns3D = cached3D;
+  }
+  assigns3D = normalizeAssignmentsWithStudents(assigns3D, studentMap);
+  if ((assigns3D.length === 0 || !assigns3D.some((a) => !!a.student)) && assigns2D.length > 0) {
+    assigns3D = assigns2D.map((a) => ({
+      ...a,
+      id: a.id.includes('_3d') ? a.id : `${a.id}_3d`,
+    }));
+    seatingService.saveAllAssignments3D(layoutId, assigns3D).catch(() => {});
+  }
+  writeCachedAssignments(`seating_assignments_3d_${classId}`, assigns3D);
+
+  return { assignments2D: assigns2D, assignments3D: assigns3D };
+}

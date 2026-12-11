@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { backupService } from './backupService';
 import { studentService } from '../../students/services/studentService';
 import { seatingService } from '../../seating/services/seatingService';
@@ -51,7 +51,12 @@ describe('backupService Unit Tests', () => {
 
     global.URL.createObjectURL = vi.fn(() => 'blob:mock-url');
     global.URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it('exports full class backup with correct structure and file metadata', async () => {

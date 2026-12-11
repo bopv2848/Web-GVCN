@@ -289,8 +289,8 @@ describe('RandomStudentModal Component', () => {
     expect(screen.getByRole('button', { name: /⏸️ Tạm dừng/i })).toBeInTheDocument();
   });
 
-  it('gợi ý và cộng điểm thưởng tốc độ (+1đ) khi hoàn thành sớm trước thời hạn', () => {
-    const handleAwardPoints = vi.fn();
+  it('gợi ý và cộng điểm thưởng tốc độ (+1đ) khi hoàn thành sớm trước thời hạn', async () => {
+    const handleAwardPoints = vi.fn().mockResolvedValue(undefined);
     render(
       <RandomStudentModal
         isOpen={true}
@@ -313,7 +313,9 @@ describe('RandomStudentModal Component', () => {
     expect(bonusBtn).toHaveTextContent('+3 Điểm');
     expect(bonusBtn).toHaveTextContent('Phát biểu + Tốc độ');
 
-    fireEvent.click(bonusBtn);
+    await act(async () => {
+      fireEvent.click(bonusBtn);
+    });
     expect(handleAwardPoints).toHaveBeenCalledWith(3, expect.stringContaining('Thưởng tốc độ phản xạ'));
   });
 });
