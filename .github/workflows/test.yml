@@ -71,8 +71,8 @@ jobs:
       - name: 🎭 Cài đặt nhân trình duyệt Playwright (Playwright Chromium)
         run: npx playwright install --with-deps chromium
 
-      - name: 📱 Cổng 4: Chạy kiểm thử toàn trình E2E (Đăng nhập, Chấm điểm, Sơ đồ lớp & Smoke)
-        run: npx playwright test --project=chromium
+      - name: 📱 Cổng 4: Chạy kiểm thử toàn trình E2E (Desktop Chrome & Mobile Pixel 7)
+        run: npx playwright test --project=chromium --project="Mobile Chrome"
         env:
           CI: true
 
@@ -92,10 +92,10 @@ jobs:
           echo "| :--- | :---: | :--- |" >> $GITHUB_STEP_SUMMARY
           echo "| 🔍 **ESLint Cú pháp (0 cảnh báo)** | ✅ Đạt | Chuẩn hóa quy cách mã nguồn TypeScript nghiêm ngặt |" >> $GITHUB_STEP_SUMMARY
           echo "| 🔒 **Bảo mật RLS & SQL Migrations** | ✅ Đạt | 100% bảng bật RLS, Sổ cái Append-Only & 3D Multi-Tenant |" >> $GITHUB_STEP_SUMMARY
-          echo "| 📏 **File-Size Guard (< 700 dòng)** | ✅ Đạt | Chặn phình to tệp mới và chốt trần các tệp di sản |" >> $GITHUB_STEP_SUMMARY
-          echo "| 🧪 **Unit Tests (Vitest)** | ✅ Đạt | Nề nếp, sơ đồ lớp, điểm danh & chuyên cần |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📏 **File-Size Guard (100% <= 700 dòng)** | ✅ Đạt | Toàn bộ tệp mã nguồn đều <= 700 dòng, 0 ngoại lệ di sản |" >> $GITHUB_STEP_SUMMARY
+          echo "| 🧪 **Unit Tests (Vitest)** | ✅ Đạt | Nề nếp, sơ đồ lớp, điểm danh, chuyên cần & phụ huynh |" >> $GITHUB_STEP_SUMMARY
           echo "| 🏗️ **TypeScript & Build** | ✅ Đạt | Không phát sinh lỗi biên dịch và gõ kiểu |" >> $GITHUB_STEP_SUMMARY
-          echo "| 📱 **E2E Playwright (3 luồng cốt lõi)** | ✅ Đạt | Đăng nhập, Chấm điểm nề nếp, Xếp sơ đồ lớp & Smoke |" >> $GITHUB_STEP_SUMMARY
+          echo "| 📱 **E2E Playwright (Desktop & Mobile Pixel 7)** | ✅ Đạt | Đăng nhập, Chấm điểm nề nếp, Xếp sơ đồ lớp & Smoke |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "> 🛡️ **Kết luận:** Mã nguồn hoàn toàn an toàn, đủ điều kiện phát hành lên máy chủ thực tế!" >> $GITHUB_STEP_SUMMARY
 

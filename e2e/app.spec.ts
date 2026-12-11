@@ -122,7 +122,7 @@ test.describe('Web-GVCN App Smoke Tests', () => {
     const dailyTabBtn = page.getByRole('button', { name: /Điểm danh ngày/i });
     await expect(dailyTabBtn).toBeVisible({ timeout: 10000 });
     await dailyTabBtn.click();
-    await expect(page.locator('text=Realtime Live').or(page.locator('text=Sĩ số'))).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('text=Realtime Live').or(page.locator('text=Sĩ số')).first()).toBeVisible({ timeout: 15000 });
   });
 
   test('should navigate to rewards shop and display star redemption catalog', async ({ page }) => {

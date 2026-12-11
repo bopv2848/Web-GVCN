@@ -5,6 +5,11 @@ import { DEFAULT_CLASS_6A6_STUDENTS, DEFAULT_GROUPS_6A6 } from '../constants/def
 import { sortVietnameseList } from '../../../utils/vietnameseNameSort';
 import { sandboxService } from '../../sandbox/services/sandboxService';
 import type { UserRole } from '../../../types/auth';
+import {
+  batchImportStudents as batchImportStudentsImpl,
+  previewReorderStudents as previewReorderStudentsImpl,
+  applyReorderStudents as applyReorderStudentsImpl,
+} from './studentBatchService';
 
 export interface BatchImportStudentItem {
   fullName: string;
@@ -579,9 +584,6 @@ export const studentService = {
     }
   },
 
-  /**
-   * Nhập hàng loạt danh sách học sinh từ Excel / CSV với chiến lược xử lý trùng lặp
-   */
   async batchImportStudents(
     classId: string,
     items: BatchImportStudentItem[],
@@ -589,178 +591,24 @@ export const studentService = {
     clearExistingBeforeImport = false,
     roleContext?: { role?: UserRole; membershipRole?: UserRole } | UserRole
   ): Promise<ImportResult> {
-    if (clearExistingBeforeImport) {
-      await this.deleteAllStudents(classId, roleContext);
-    }
-
-    try {
-      localStorage.removeItem(`gvcn_class_cleared_${classId}`);
-    } catch {
-      // ignore
-    }
-
-    const result: ImportResult = {
-      total: items.length,
-      inserted: 0,
-      updated: 0,
-      skipped: 0,
-      errors: [],
-    };
-
-    // Lấy danh sách tổ hiện có để map tên tổ
-    const existingGroups = await this.getGroups(classId);
-    const groupMap = new Map<string, string>();
-    existingGroups.forEach((g) => groupMap.set(g.name.toLowerCase().trim(), g.id));
-
-    // Lấy danh sách học sinh hiện có để kiểm tra trùng họ tên
-    const currentStudents = await this.getStudents(classId);
-    const studentMap = new Map<string, Student>();
-    currentStudents.forEach((s) => studentMap.set(s.fullName.toLowerCase().trim(), s));
-
-    for (let i = 0; i < items.length; i++) {
-      const item = items[i];
-      const rowNum = i + 1;
-
-      try {
-        if (!item.fullName || item.fullName.trim().length < 2) {
-          result.errors.push({ row: rowNum, reason: 'Tên học sinh không hợp lệ' });
-          continue;
-        }
-
-        const normalizedName = item.fullName.toLowerCase().trim();
-        const existing = studentMap.get(normalizedName);
-
-        // Tìm groupId
-        let targetGroupId: string | null = null;
-        if (item.groupName) {
-          targetGroupId = groupMap.get(item.groupName.toLowerCase().trim()) || null;
-        }
-
-        if (existing) {
-          if (strategy === 'skip') {
-            result.skipped++;
-            continue;
-          } else {
-            // Update
-            await this.updateStudent(existing.id, {
-              fullName: item.fullName,
-              gender: item.gender,
-              birthDate: item.birthDate,
-              groupId: targetGroupId,
-              classRole: item.classRole || 'Thành viên',
-              boardingType: (item.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Ngoại trú',
-              goals: item.goals || '',
-              talents: item.talents || '',
-            });
-            result.updated++;
-          }
-        } else {
-          // Insert
-          await this.createStudent(classId, {
-            fullName: item.fullName,
-            gender: item.gender,
-            birthDate: item.birthDate,
-            groupId: targetGroupId,
-            classRole: item.classRole || 'Thành viên',
-            boardingType: (item.boardingType as 'Bán trú' | 'Ngoại trú' | 'Nội trú') || 'Ngoại trú',
-            goals: item.goals || '',
-            talents: item.talents || '',
-          });
-          result.inserted++;
-        }
-      } catch (err: unknown) {
-        const error = err as { message?: string };
-        result.errors.push({ row: rowNum, reason: error.message || 'Lỗi cơ sở dữ liệu' });
-      }
-    }
-
-    return result;
+    return batchImportStudentsImpl(
+      this,
+      classId,
+      items,
+      strategy,
+      clearExistingBeforeImport,
+      roleContext
+    );
   },
 
-  /**
-   * Tạo bản xem trước việc đánh lại STT và chuẩn hóa mã học sinh theo bảng chữ cái tiếng Việt
-   */
   previewReorderStudents(students: Student[], className?: string): ReorderPreviewItem[] {
-    if (!students || students.length === 0) return [];
-
-    // Lưu vị trí ban đầu của từng học sinh (1-based index)
-    const oldIndexMap = new Map<string, number>();
-    students.forEach((s, idx) => {
-      oldIndexMap.set(s.id, idx + 1);
-    });
-
-    // Sắp xếp lại theo chuẩn tiếng Việt Bộ GD&ĐT (Tên -> Họ & Đệm)
-    const sorted = sortVietnameseList(students, (s) => s.fullName);
-
-    // Chuẩn hóa tiền tố mã lớp: bỏ chữ "LỚP", "Lớp", dấu cách để lấy mã chuẩn như "6A6", "7A1"
-    const rawClass = (className || '6A6').trim();
-    let cleanClassName = rawClass.replace(/^(?:l[ớo]p|class)\s*/i, '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
-    if (!cleanClassName) {
-      cleanClassName = '6A6';
-    }
-
-    return sorted.map((student, newIdx) => {
-      const newIndex = newIdx + 1;
-      const oldIndex = oldIndexMap.get(student.id) || newIndex;
-      const oldCode = student.code || '';
-      const newCode = `${cleanClassName}${String(newIndex).padStart(2, '0')}`;
-      const hasChanged = oldIndex !== newIndex || oldCode !== newCode;
-
-      return {
-        id: student.id,
-        fullName: student.fullName,
-        groupName: student.groupName,
-        oldCode,
-        newCode,
-        oldIndex,
-        newIndex,
-        hasChanged,
-      };
-    });
+    return previewReorderStudentsImpl(students, className);
   },
 
-  /**
-   * Áp dụng đánh lại STT và cập nhật mã học sinh vào cơ sở dữ liệu
-   */
   async applyReorderStudents(
     classId: string,
     previewItems: ReorderPreviewItem[]
   ): Promise<{ count: number }> {
-    const changedItems = previewItems.filter((i) => i.hasChanged);
-
-    if (sandboxService.isSandboxActive()) {
-      changedItems.forEach((item) => {
-        sandboxService.updateStudent(item.id, { code: item.newCode });
-      });
-      return { count: changedItems.length };
-    }
-
-    if (changedItems.length > 0) {
-      // Cập nhật mã học sinh mới trên Supabase
-      const updatePromises = changedItems.map((item) =>
-        supabase
-          .from('students')
-          .update({
-            code: item.newCode,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', item.id)
-      );
-
-      const results = await Promise.all(updatePromises);
-      const errors = results.filter((r) => r.error);
-      if (errors.length > 0) {
-        console.warn(`Lỗi khi cập nhật ${errors.length} mã học sinh:`, errors[0].error);
-      }
-    }
-
-    // Làm sạch bộ nhớ đệm LocalStorage để hệ thống nạp lại danh sách mới nhất
-    try {
-      localStorage.removeItem(`gvcn_students_${classId}`);
-    } catch {
-      // Bỏ qua lỗi truy cập LocalStorage
-    }
-
-    return { count: changedItems.length };
+    return applyReorderStudentsImpl(classId, previewItems);
   },
 };
