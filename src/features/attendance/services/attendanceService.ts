@@ -320,10 +320,12 @@ export const attendanceService = {
       return;
     }
 
-    if (isUuid(recordId)) {
+    const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+    if (isUuid(recordId) && !isBrowserOffline) {
       try {
         const userUuid = await getCurrentUserUuid();
-        await supabase
+        const { error } = await supabase
           .from('attendance_records')
           .update({
             status,
@@ -332,6 +334,10 @@ export const attendanceService = {
             updated_at: new Date().toISOString(),
           })
           .eq('id', recordId);
+
+        if (error) {
+          offlineSyncService.enqueueAttendanceUpdate(recordId, status, note);
+        }
       } catch {
         offlineSyncService.enqueueAttendanceUpdate(recordId, status, note);
       }
