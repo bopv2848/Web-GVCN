@@ -102,7 +102,7 @@ export const SettingsPage: React.FC = () => {
 
     const validation = classConfigSchema.safeParse(formData);
     if (!validation.success) {
-      setErrorMessage(validation.error.errors[0]?.message || 'Dữ liệu không hợp lệ.');
+      setErrorMessage(validation.error.issues[0]?.message || 'Dữ liệu không hợp lệ.');
       return;
     }
 

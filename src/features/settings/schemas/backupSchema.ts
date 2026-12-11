@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const backupMetaSchema = z.object({
   app: z.literal('Web-GVCN', {
-    errorMap: () => ({ message: 'Tệp không phải là bản sao lưu của hệ thống Web-GVCN.' }),
+    error: 'Tệp không phải là bản sao lưu của hệ thống Web-GVCN.',
   }),
   version: z.string().min(1, 'Thiếu thông tin phiên bản phần mềm trong tệp sao lưu.'),
   exportedAt: z.string(),
@@ -16,13 +16,13 @@ export const backupMetaSchema = z.object({
 });
 
 export const backupDataSchema = z.object({
-  classConfig: z.record(z.unknown()).optional().default({}),
-  students: z.array(z.record(z.unknown())).optional().default([]),
-  groups: z.array(z.record(z.unknown())).optional().default([]),
+  classConfig: z.record(z.string(), z.unknown()).optional().default({}),
+  students: z.array(z.record(z.string(), z.unknown())).optional().default([]),
+  groups: z.array(z.record(z.string(), z.unknown())).optional().default([]),
   seating: z
     .object({
       layout: z.unknown().optional(),
-      assignments: z.array(z.record(z.unknown())).optional().default([]),
+      assignments: z.array(z.record(z.string(), z.unknown())).optional().default([]),
       rotationConfig: z
         .object({
           rotationEnabled: z.boolean().optional(),
@@ -33,13 +33,13 @@ export const backupDataSchema = z.object({
     .optional(),
   attendance: z
     .object({
-      sessions: z.array(z.record(z.unknown())).optional().default([]),
+      sessions: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     })
     .optional(),
   points: z
     .object({
-      categories: z.array(z.record(z.unknown())).optional().default([]),
-      transactions: z.array(z.record(z.unknown())).optional().default([]),
+      categories: z.array(z.record(z.string(), z.unknown())).optional().default([]),
+      transactions: z.array(z.record(z.string(), z.unknown())).optional().default([]),
     })
     .optional(),
 });

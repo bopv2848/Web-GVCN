@@ -26,7 +26,7 @@ describe('Student Schema Zod Validation', () => {
     const result = studentSchema.safeParse(invalidData);
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.errors[0].message).toContain('Họ và tên học sinh phải có ít nhất 2 ký tự');
+      expect(result.error.issues[0].message).toContain('Họ và tên học sinh phải có ít nhất 2 ký tự');
     }
   });
 
@@ -38,6 +38,28 @@ describe('Student Schema Zod Validation', () => {
 
     const result = studentSchema.safeParse(invalidData);
     expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.message).toBe('Vui lòng chọn giới tính Nam hoặc Nữ');
+    }
+  });
+
+  it('chấp nhận cả UUID chuẩn RFC 4122 lẫn GUID mẫu ở chế độ Demo cho groupId và từ chối chuỗi sai định dạng', () => {
+    const demoGroupResult = studentSchema.safeParse({
+      fullName: 'Nguyễn Văn An',
+      gender: 'Nam',
+      groupId: '6a600000-0000-0000-0002-000000000001',
+    });
+    expect(demoGroupResult.success).toBe(true);
+
+    const invalidGroupResult = studentSchema.safeParse({
+      fullName: 'Nguyễn Văn An',
+      gender: 'Nam',
+      groupId: 'not-a-uuid',
+    });
+    expect(invalidGroupResult.success).toBe(false);
+    if (!invalidGroupResult.success) {
+      expect(invalidGroupResult.error.issues[0]?.message).toBe('Tổ thi đua không hợp lệ');
+    }
   });
 
   it('mặc định hình thức lưu trú là Ngoại trú khi không truyền giá trị boardingType', () => {

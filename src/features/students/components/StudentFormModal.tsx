@@ -135,7 +135,7 @@ export const StudentFormModal: React.FC<StudentFormModalProps> = ({
     const parseResult = studentSchema.safeParse(rawData);
     if (!parseResult.success) {
       const errors: Record<string, string> = {};
-      parseResult.error.errors.forEach((err) => {
+      parseResult.error.issues.forEach((err) => {
         if (err.path[0]) {
           errors[String(err.path[0])] = err.message;
         }

@@ -96,11 +96,13 @@ describe('faceDetectionCrop utilities', () => {
         },
       ]);
 
-      // Mock window.FaceDetector
+      // Mock window.FaceDetector (Vitest v5 yêu cầu constructor là class/function thường, không dùng arrow function)
       const winWithFaceDetector = window as Window & { FaceDetector?: unknown };
-      winWithFaceDetector.FaceDetector = vi.fn().mockImplementation(() => ({
-        detect: mockDetect,
-      }));
+      winWithFaceDetector.FaceDetector = vi.fn().mockImplementation(function () {
+        return {
+          detect: mockDetect,
+        };
+      });
 
       const mockImg = {
         naturalWidth: 800,
@@ -130,9 +132,11 @@ describe('faceDetectionCrop utilities', () => {
       ]);
 
       const winWithFaceDetector = window as Window & { FaceDetector?: unknown };
-      winWithFaceDetector.FaceDetector = vi.fn().mockImplementation(() => ({
-        detect: mockDetect,
-      }));
+      winWithFaceDetector.FaceDetector = vi.fn().mockImplementation(function () {
+        return {
+          detect: mockDetect,
+        };
+      });
 
       const mockImg = {
         naturalWidth: 800,
