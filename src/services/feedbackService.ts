@@ -1,11 +1,17 @@
 export type ToastVariant = 'info' | 'success' | 'warning' | 'error';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastItem {
   id: string;
   title?: string;
   message: string;
   variant: ToastVariant;
   durationMs: number;
+  action?: ToastAction;
 }
 
 export interface ConfirmDialogOptions {
@@ -56,10 +62,17 @@ export function registerFeedbackListeners(handlers: {
   };
 }
 
+export function inferToastVariant(message: string): ToastVariant {
+  if (/^(❌|⛔|Lỗi\b)/i.test(message.trim())) return 'error';
+  if (/^(⚠️|⚠|Cảnh báo)/i.test(message.trim())) return 'warning';
+  if (/^(✅|✓|⭐|🔄|➡️|⚡|☁️|📋|🧹|↩️|🗑️|🎉)/.test(message.trim())) return 'success';
+  return 'info';
+}
+
 export function showToast(
   message: string,
   variant: ToastVariant = 'info',
-  options?: { title?: string; durationMs?: number }
+  options?: { title?: string; durationMs?: number; action?: ToastAction }
 ): void {
   if (!toastListener) return;
   toastSeq += 1;
@@ -69,6 +82,7 @@ export function showToast(
     message,
     variant,
     durationMs: options?.durationMs ?? (variant === 'error' ? 5500 : 4000),
+    action: options?.action,
   });
 }
 

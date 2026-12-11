@@ -97,7 +97,8 @@ describe('faceDetectionCrop utilities', () => {
       ]);
 
       // Mock window.FaceDetector
-      (window as any).FaceDetector = vi.fn().mockImplementation(() => ({
+      const winWithFaceDetector = window as Window & { FaceDetector?: unknown };
+      winWithFaceDetector.FaceDetector = vi.fn().mockImplementation(() => ({
         detect: mockDetect,
       }));
 
@@ -115,7 +116,7 @@ describe('faceDetectionCrop utilities', () => {
       expect(mockDetect).toHaveBeenCalled();
 
       // Dọn dẹp mock
-      delete (window as any).FaceDetector;
+      delete (window as Window & { FaceDetector?: unknown }).FaceDetector;
     });
 
     it('chọn khuôn mặt nổi bật nhất khi phát hiện nhiều khuôn mặt trong ảnh', async () => {
@@ -128,7 +129,8 @@ describe('faceDetectionCrop utilities', () => {
         },
       ]);
 
-      (window as any).FaceDetector = vi.fn().mockImplementation(() => ({
+      const winWithFaceDetector = window as Window & { FaceDetector?: unknown };
+      winWithFaceDetector.FaceDetector = vi.fn().mockImplementation(() => ({
         detect: mockDetect,
       }));
 
@@ -146,7 +148,7 @@ describe('faceDetectionCrop utilities', () => {
       expect(result.cropBox.x).toBeLessThanOrEqual(375);
       expect(result.cropBox.x + result.cropBox.width).toBeGreaterThanOrEqual(375);
 
-      delete (window as any).FaceDetector;
+      delete (window as Window & { FaceDetector?: unknown }).FaceDetector;
     });
   });
 });

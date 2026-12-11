@@ -20,17 +20,28 @@ export const DEFAULT_CLASSROOM_ELEMENTS: ClassroomElementsConfig = {
   frontPlacement: 'bottom', // Vị trí Bục giảng & Bảng ở Phía Dưới (mặc định) hoặc Phía Trên
 };
 
-export const parseElementsConfig = (parsed: any): ClassroomElementsConfig => {
-  if (!parsed || typeof parsed !== 'object') {
+export const parseElementsConfig = (raw: unknown): ClassroomElementsConfig => {
+  if (!raw || typeof raw !== 'object') {
     return DEFAULT_CLASSROOM_ELEMENTS;
   }
+  const parsed = raw as Record<string, unknown>;
+  const teacherDeskPos =
+    typeof parsed.teacherDeskPosition === 'string' &&
+    ['left', 'center', 'right'].includes(parsed.teacherDeskPosition)
+      ? (parsed.teacherDeskPosition as TeacherDeskPosition)
+      : DEFAULT_CLASSROOM_ELEMENTS.teacherDeskPosition;
+  const doorPos =
+    typeof parsed.doorPosition === 'string' && ['left', 'right'].includes(parsed.doorPosition)
+      ? (parsed.doorPosition as DoorPosition)
+      : DEFAULT_CLASSROOM_ELEMENTS.doorPosition;
+  const frontPlace =
+    parsed.frontPlacement === 'top' || parsed.frontPlacement === 'bottom'
+      ? parsed.frontPlacement
+      : DEFAULT_CLASSROOM_ELEMENTS.frontPlacement;
+
   return {
-    teacherDeskPosition: ['left', 'center', 'right'].includes(parsed.teacherDeskPosition)
-      ? parsed.teacherDeskPosition
-      : DEFAULT_CLASSROOM_ELEMENTS.teacherDeskPosition,
-    doorPosition: ['left', 'right'].includes(parsed.doorPosition)
-      ? parsed.doorPosition
-      : DEFAULT_CLASSROOM_ELEMENTS.doorPosition,
+    teacherDeskPosition: teacherDeskPos,
+    doorPosition: doorPos,
     doorAngle:
       typeof parsed.doorAngle === 'number'
         ? ((parsed.doorAngle % 360) + 360) % 360
@@ -63,9 +74,7 @@ export const parseElementsConfig = (parsed: any): ClassroomElementsConfig => {
       typeof parsed.isDimensionsLocked === 'boolean'
         ? parsed.isDimensionsLocked
         : DEFAULT_CLASSROOM_ELEMENTS.isDimensionsLocked,
-    frontPlacement: ['top', 'bottom'].includes(parsed.frontPlacement)
-      ? parsed.frontPlacement
-      : DEFAULT_CLASSROOM_ELEMENTS.frontPlacement,
+    frontPlacement: frontPlace,
   };
 };
 

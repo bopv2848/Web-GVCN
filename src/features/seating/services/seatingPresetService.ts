@@ -46,7 +46,17 @@ export const seatingPresetService = {
         return this.getPresets(classId);
       }
 
-      const cloudPresets: SeatingPreset[] = (data || []).map((row: any) => ({
+      interface CloudSeatingPresetRow {
+        id: string;
+        class_id: string;
+        name: string;
+        description: string | null;
+        created_at: string;
+        assignments: SeatingPreset['assignments'] | null;
+        elements_config?: Partial<ClassroomElementsConfig> | null;
+      }
+
+      const cloudPresets: SeatingPreset[] = ((data || []) as CloudSeatingPresetRow[]).map((row) => ({
         id: row.id,
         classId: row.class_id,
         name: row.name,
@@ -62,7 +72,7 @@ export const seatingPresetService = {
       if (unsyncedLocals.length > 0) {
         for (const localP of unsyncedLocals) {
           try {
-            const insertPayload: any = {
+            const insertPayload: Record<string, unknown> = {
               class_id: classId,
               name: localP.name,
               description: localP.description || null,
@@ -144,7 +154,7 @@ export const seatingPresetService = {
     // 1. Lưu lên Cloud Supabase nếu có kết nối mạng và ID lớp hợp lệ
     if (!sandboxService.isSandboxActive() && isValidUUID(classId)) {
       try {
-        const payload: any = {
+        const payload: Record<string, unknown> = {
           class_id: classId,
           name: trimmedName,
           description: cleanDescription || null,

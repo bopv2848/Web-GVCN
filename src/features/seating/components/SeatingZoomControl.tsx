@@ -8,7 +8,7 @@ interface SeatingZoomControlProps {
   variant?: 'toolbar' | 'floating';
 }
 
-export const PRESET_ZOOM_LEVELS = [
+const PRESET_ZOOM_LEVELS = [
   { level: 55, label: '55% • Toàn cảnh siêu nhỏ' },
   { level: 70, label: '70% • Chuẩn sắp xếp vừa màn hình' },
   { level: 85, label: '85% • Gọn gàng rõ nét' },

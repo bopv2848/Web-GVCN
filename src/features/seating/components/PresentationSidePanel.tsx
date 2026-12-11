@@ -22,7 +22,7 @@ export interface PresentationSidePanelProps {
   isOpen: boolean;
 }
 
-export const NOTE_TEMPLATES = [
+const NOTE_TEMPLATES = [
   {
     id: 'weekly',
     label: 'Thi đua tuần',

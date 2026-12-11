@@ -213,11 +213,12 @@ describe('RandomStudentModal Component', () => {
       totalMembers: 2,
       uncalledCount: 2,
       partnerStudent: {
+        ...mockWinner.student,
         id: 'hs-2',
         classId: 'class-6a6',
         fullName: 'Trần Thị Bích Ngọc',
         gender: 'Nữ',
-      } as any,
+      },
     };
 
     render(

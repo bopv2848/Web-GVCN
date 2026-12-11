@@ -3,28 +3,32 @@ import { attendanceService } from './attendanceService';
 import { CLASS_6A6_ID } from '../../students/constants/defaultClass6A6Students';
 
 const createQueryBuilder = () => {
-  const builder: any = {
-    select: vi.fn(() => builder),
-    insert: vi.fn(() => builder),
-    update: vi.fn(() => builder),
-    delete: vi.fn(() => builder),
-    eq: vi.fn(() => builder),
-    neq: vi.fn(() => builder),
-    in: vi.fn(() => builder),
-    is: vi.fn(() => builder),
-    gte: vi.fn(() => builder),
-    lte: vi.fn(() => builder),
-    gt: vi.fn(() => builder),
-    lt: vi.fn(() => builder),
-    like: vi.fn(() => builder),
-    ilike: vi.fn(() => builder),
-    order: vi.fn(() => builder),
-    limit: vi.fn(() => builder),
-    range: vi.fn(() => builder),
+  const builder: Record<string, unknown> = {};
+  const chainFn = () => vi.fn(() => builder);
+  Object.assign(builder, {
+    select: chainFn(),
+    insert: chainFn(),
+    update: chainFn(),
+    delete: chainFn(),
+    eq: chainFn(),
+    neq: chainFn(),
+    in: chainFn(),
+    is: chainFn(),
+    gte: chainFn(),
+    lte: chainFn(),
+    gt: chainFn(),
+    lt: chainFn(),
+    like: chainFn(),
+    ilike: chainFn(),
+    order: chainFn(),
+    limit: chainFn(),
+    range: chainFn(),
     maybeSingle: vi.fn().mockResolvedValue({ data: null, error: { message: 'offline' } }),
     single: vi.fn().mockResolvedValue({ data: null, error: { message: 'offline' } }),
-    then: vi.fn((resolve) => resolve({ data: [], error: { message: 'offline' } })),
-  };
+    then: vi.fn((resolve: (value: { data: unknown[]; error: { message: string } }) => void) =>
+      resolve({ data: [], error: { message: 'offline' } })
+    ),
+  });
   return builder;
 };
 

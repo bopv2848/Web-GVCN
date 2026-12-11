@@ -19,7 +19,6 @@ export interface ParsedExcelResult {
  */
 export function normalizeBirthDate(
   raw: unknown,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   xlsxSSF?: { parse_date_code: (val: number) => { y: number; m: number; d: number } }
 ): string {
   if (raw === null || raw === undefined || raw === '') return '';

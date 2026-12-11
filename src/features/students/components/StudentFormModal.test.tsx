@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { StudentFormModal, CLASS_ROLES, normalizeRoleToOption } from './StudentFormModal';
+import { StudentFormModal } from './StudentFormModal';
+import { CLASS_ROLES, normalizeRoleToOption } from '../utils/roleUtils';
 import type { Student, Group } from '../../../types/student';
 import * as feedbackService from '../../../services/feedbackService';
 

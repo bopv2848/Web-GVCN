@@ -134,7 +134,7 @@ describe('useSeatingManagement - 3D Supabase Cloud Sync Tests', () => {
     // Đồng thời được đồng bộ xuống LocalStorage làm cache offline
     const cached = localStorage.getItem(`seating_assignments_3d_${classId}`);
     expect(cached).toBeTruthy();
-    expect(JSON.parse(cached!).some((a: any) => a.rowIndex === 5 && a.colIndex === 7)).toBe(true);
+    expect((JSON.parse(cached!) as SeatAssignmentWithStudent[]).some((a) => a.rowIndex === 5 && a.colIndex === 7)).toBe(true);
   });
 
   it('tự động fallback về LocalStorage khi Cloud 3D trống hoặc gặp sự cố', async () => {

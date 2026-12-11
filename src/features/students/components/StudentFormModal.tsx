@@ -12,8 +12,6 @@ import {
   getOfficerRoleQuota,
 } from '../utils/roleUtils';
 
-export { CLASS_ROLES, normalizeRoleToOption };
-
 interface StudentFormModalProps {
   isOpen: boolean;
   onClose: () => void;

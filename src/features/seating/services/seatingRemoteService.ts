@@ -50,7 +50,7 @@ export interface RemoteHostCallbacks {
 }
 
 export interface RemoteClientCallbacks {
-  onTvConnected?: (tvState: any) => void;
+  onTvConnected?: (tvState: Record<string, unknown>) => void;
   onSpinStarted?: (mode: string) => void;
   onSpinResult?: (winner: RemoteWinnerPayload) => void;
   onTimerUpdate?: (timerState: { remainingSeconds: number; isRunning: boolean; totalSeconds: number }) => void;

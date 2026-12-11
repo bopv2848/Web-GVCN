@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { seatingRemoteService } from './seatingRemoteService';
 import { supabase } from '../../../services/supabaseClient';
 
@@ -73,7 +74,7 @@ describe('seatingRemoteService', () => {
 
   describe('Broadcast & Message methods', () => {
     it('broadcastSpinResult gửi sự kiện SPIN_RESULT với thông tin người chiến thắng', () => {
-      const mockChannel = { send: vi.fn() } as any;
+      const mockChannel = { send: vi.fn() } as unknown as RealtimeChannel;
       const winnerPayload = {
         student: { id: 'st-1', fullName: 'Nguyễn Văn A', gender: 'Nam' },
         isPair: false,
@@ -89,7 +90,7 @@ describe('seatingRemoteService', () => {
     });
 
     it('broadcastSpinStarted gửi sự kiện SPIN_STARTED kèm mode', () => {
-      const mockChannel = { send: vi.fn() } as any;
+      const mockChannel = { send: vi.fn() } as unknown as RealtimeChannel;
       seatingRemoteService.broadcastSpinStarted(mockChannel, 'group4');
 
       expect(mockChannel.send).toHaveBeenCalledWith({
@@ -100,7 +101,7 @@ describe('seatingRemoteService', () => {
     });
 
     it('broadcastTimerUpdate gửi trạng thái đồng hồ đếm ngược', () => {
-      const mockChannel = { send: vi.fn() } as any;
+      const mockChannel = { send: vi.fn() } as unknown as RealtimeChannel;
       const timerState = { remainingSeconds: 150, isRunning: true, totalSeconds: 300 };
 
       seatingRemoteService.broadcastTimerUpdate(mockChannel, timerState);
@@ -113,7 +114,7 @@ describe('seatingRemoteService', () => {
     });
 
     it('sendTriggerSpin gửi lệnh quay với mã PIN xác thực', () => {
-      const mockChannel = { send: vi.fn() } as any;
+      const mockChannel = { send: vi.fn() } as unknown as RealtimeChannel;
       seatingRemoteService.sendTriggerSpin(mockChannel, '1234', 'battle');
 
       expect(mockChannel.send).toHaveBeenCalledWith({

@@ -134,6 +134,18 @@ export const FeedbackHost: React.FC = () => {
                   <p className="text-xs sm:text-[13px] font-medium leading-relaxed whitespace-pre-line break-words">
                     {toast.message}
                   </p>
+                  {toast.action && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toast.action?.onClick();
+                        dismissToast(toast.id);
+                      }}
+                      className="mt-2 px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] transition-colors cursor-pointer inline-flex items-center gap-1 shadow-xs"
+                    >
+                      {toast.action.label}
+                    </button>
+                  )}
                 </div>
                 <button
                   type="button"

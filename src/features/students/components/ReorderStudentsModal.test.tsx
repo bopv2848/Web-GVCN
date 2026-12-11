@@ -5,7 +5,7 @@ import { studentService } from '../services/studentService';
 import type { Student } from '../../../types/student';
 
 vi.mock('../services/studentService', async () => {
-  const actual = await vi.importActual<any>('../services/studentService');
+  const actual = await vi.importActual<typeof import('../services/studentService')>('../services/studentService');
   return {
     ...actual,
     studentService: {
@@ -52,7 +52,7 @@ describe('ReorderStudentsModal Component', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (studentService.applyReorderStudents as any).mockResolvedValue({ count: 2 });
+    vi.mocked(studentService.applyReorderStudents).mockResolvedValue({ count: 2 });
   });
 
   it('không hiển thị khi isOpen = false', () => {

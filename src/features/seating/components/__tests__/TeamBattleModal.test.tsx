@@ -2,6 +2,20 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { TeamBattleModal } from '../TeamBattleModal';
 import type { BattleMatch } from '../../types/battleTypes';
+import type { Student } from '../../../../types/student';
+
+const createMockStudent = (overrides: Partial<Student>): Student => ({
+  id: 'st-default',
+  classId: 'class-6a6',
+  fullName: 'Học sinh mẫu',
+  gender: 'Nam',
+  classRole: 'Thành viên',
+  points: 0,
+  stars: 0,
+  groupName: 'Tổ 1',
+  groupColorClass: 'text-sky-600',
+  ...overrides,
+});
 
 const mockBattle: BattleMatch = {
   id: 'battle_1',
@@ -12,8 +26,8 @@ const mockBattle: BattleMatch = {
     deskLabel: 'Bàn 1',
     seatKeys: ['0_0', '0_1'],
     students: [
-      { id: 'st1', fullName: 'Nguyễn Văn An', groupName: 'Tổ 1', gender: 'Nam' } as any,
-      { id: 'st2', fullName: 'Trần Thị Bình', groupName: 'Tổ 1', gender: 'Nữ' } as any,
+      createMockStudent({ id: 'st1', fullName: 'Nguyễn Văn An', groupName: 'Tổ 1', gender: 'Nam' }),
+      createMockStudent({ id: 'st2', fullName: 'Trần Thị Bình', groupName: 'Tổ 1', gender: 'Nữ' }),
     ],
     color: 'sky',
   },
@@ -23,8 +37,8 @@ const mockBattle: BattleMatch = {
     deskLabel: 'Bàn 1',
     seatKeys: ['0_3', '0_4'],
     students: [
-      { id: 'st3', fullName: 'Lê Văn Cường', groupName: 'Tổ 2', gender: 'Nam' } as any,
-      { id: 'st4', fullName: 'Phạm Thị Dung', groupName: 'Tổ 2', gender: 'Nữ' } as any,
+      createMockStudent({ id: 'st3', fullName: 'Lê Văn Cường', groupName: 'Tổ 2', gender: 'Nam' }),
+      createMockStudent({ id: 'st4', fullName: 'Phạm Thị Dung', groupName: 'Tổ 2', gender: 'Nữ' }),
     ],
     color: 'amber',
   },

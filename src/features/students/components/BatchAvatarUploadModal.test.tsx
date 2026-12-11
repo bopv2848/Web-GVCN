@@ -54,8 +54,8 @@ describe('BatchAvatarUploadModal', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    (storageService.uploadStudentAvatar as any).mockResolvedValue('https://example.com/avatar.webp');
-    (studentService.updateStudentAvatar as any).mockResolvedValue(true);
+    vi.mocked(storageService.uploadStudentAvatar).mockResolvedValue('https://example.com/avatar.webp');
+    vi.mocked(studentService.updateStudentAvatar).mockResolvedValue(true);
     global.URL.createObjectURL = vi.fn(() => 'blob:mock-preview-url');
     global.URL.revokeObjectURL = vi.fn();
   });

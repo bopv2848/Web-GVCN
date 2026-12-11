@@ -29,14 +29,14 @@ export const Modal: React.FC<ModalProps> = ({
     return window.innerWidth > 0 && window.innerWidth < 1440;
   };
 
-  const getInitialFullscreen = (): boolean => {
+  const getInitialFullscreen = React.useCallback((): boolean => {
     if (!allowFullscreen) return false;
     // Nếu màn hình laptop nhỏ 13–14 inch (< 1440px), tự động đặt Cửa sổ tiêu chuẩn để không bị tràn viền
     if (isSmallLaptop()) {
       return false;
     }
     return defaultFullscreen;
-  };
+  }, [allowFullscreen, defaultFullscreen]);
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(getInitialFullscreen);
   const [dragPosition, setDragPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -63,7 +63,7 @@ export const Modal: React.FC<ModalProps> = ({
     return () => {
       document.body.style.overflow = '';
     };
-  }, [isOpen, defaultFullscreen, allowFullscreen]);
+  }, [isOpen, getInitialFullscreen]);
 
   // Lắng nghe sự kiện kéo rê chuột toàn cục khi người dùng giữ chuột trên Header
   useEffect(() => {
